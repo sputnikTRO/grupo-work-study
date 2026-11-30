@@ -29,13 +29,25 @@ const FILLER = new Set(['MI', 'NOMBRE', 'COMPLETO', 'ES', 'SOY', 'CORREO', 'ELEC
   'CUAL', 'ES', 'REGISTRE', 'USE', 'PROFE', 'MISS', 'GMAIL', 'HOTMAIL', 'OUTLOOK', 'COM', 'MX']);
 
 /** Saca correo y nombre de un mensaje libre ("Soy Ana López Pérez, ana@x.com"). */
+const INTERROGATIVAS = /^(que|qu[eé]|como|c[oó]mo|cuando|cu[aá]ndo|donde|d[oó]nde|cual|cu[aá]l|cuales|cu[aá]les|cuanto|cu[aá]nto|cuantos|por que|porque|para que|quien|qui[eé]n|puedo|puedes|hay|se puede|tengo que|debo|es|son|me|mi|el|la|los|las|si|no|ya|hola|oye|oiga|y)\b/i;
+
+/** ¿El mensaje parece una pregunta o una frase, no un dato? (sin correo) */
+export function looksLikeQuestion(text) {
+  const raw = String(text || '').trim();
+  const t = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/[?¿]/.test(raw)) return true;
+  if (INTERROGATIVAS.test(t)) return true;
+  return t.split(/\s+/).filter(Boolean).length > 7;
+}
+
 export function parseNameEmail(text) {
   const t = String(text || '').replace(/\s*@\s*/g, '@');
   const m = /[A-Za-z0-9._%+\-ñÑ]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/.exec(t);
   const email = m ? normEmail(m[0]) : null;
   const rest = m ? t.replace(m[0], ' ') : t;
   const tokens = normName(rest).split(' ').filter((w) => w && !FILLER.has(w));
-  const name = tokens.length >= 2 ? tokens.join(' ') : null;
+  // Sin correo, una pregunta o frase larga NO es un nombre ("¿Qué va a evaluar el examen?").
+  const name = tokens.length >= 2 && tokens.length <= 7 && (email || !looksLikeQuestion(rest)) ? tokens.join(' ') : null;
   return { name, email };
 }
 

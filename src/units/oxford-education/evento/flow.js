@@ -236,6 +236,8 @@ async function codeTurn(ctx, text) {
   return { handled: true, evento: true };
 }
 
+const mentionsCode = (t) => /(codig|acceso|clave|no me lleg|correo|entrar|ingresar|welcome)/.test(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+
 async function eventTurn(ctx, text, h) {
   const { conv, contact, phone, log } = ctx;
   await store.addMessage(conv.id, 'user', text);
@@ -245,7 +247,16 @@ async function eventTurn(ctx, text, h) {
   const last = history[history.length - 1];
   if (last && last.role === 'user' && last.content === text) history.pop();
 
-  const raw = await chat(buildEventPrompt(), history.slice(-16), text || '[mensaje sin texto]');
+  let raw = await chat(buildEventPrompt(), history.slice(-16), text || '[mensaje sin texto]');
+
+  // [PEDIR_CODIGO] solo si ESTE mensaje habla de código/acceso; si pregunta otra
+  // cosa (p. ej. "¿qué evalúa el examen?"), se le pide al LLM que conteste eso.
+  if (TAG_PEDIR_CODIGO.test(raw || '') && !mentionsCode(text)) {
+    log.warn('Evento: [PEDIR_CODIGO] para un mensaje que no pide código — se reintenta para contestar la pregunta');
+    raw = await chat(`${buildEventPrompt()}\n\nIMPORTANTE: en este mensaje el docente NO está pidiendo su código. Contesta su pregunta con la base de conocimiento y NO uses [PEDIR_CODIGO].`,
+      history.slice(-16), text || '[mensaje sin texto]');
+    raw = String(raw || '').replace(TAG_PEDIR_CODIGO, '').trim();
+  }
 
   if (TAG_NO_ES_EVENTO.test(raw || '')) {
     log.info('Evento Edomex: no es docente → sale del modo evento al flujo comercial');
