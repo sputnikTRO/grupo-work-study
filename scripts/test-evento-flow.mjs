@@ -263,6 +263,18 @@ ok('escalamiento → caso evento, aviso a Karen por texto con "Quién decide", d
   ok('fuera de horario (domingo 3:00) el caso del evento avisa de inmediato a la primera persona');
 }
 
+// 3c. Con el flag prendido, la derivación comercial fuera de horario NO menciona horario y SÍ avisa a la asesora
+resetState(); flowRowsOverride = FLOW; LLM.length = 0; officeHoursOverride = false;
+for (const [t, ex] of [['Hola'], ['2'], ['datos', { full_name: 'Ana López', role: 'Coordinadora', institution_name: 'Colegio Test', lead_type: 'institucion', state: 'Jalisco', municipality: 'Guadalajara' }], ['1'], ['1']]) { EXTRACT_RESULT = ex || {}; await handleMessage(msg(t), 'pnid'); officeHoursOverride = false; }
+SENT.length = 0; TEMPLATES_SENT.length = 0;
+const { isWithinOfficeHours: _w } = await import('../src/units/oxford-education/office-hours.js');
+assert.strictEqual(_w(), false, 'simula fuera de horario');
+await handleMessage(msg('Sí, me interesa'), 'pnid');
+assert.ok(SENT.some((m) => m.text.includes('Te conecto con')), 'deriva');
+assert.ok(!SENT.some((m) => /Una nota|lunes a viernes|horario/i.test(m.text)), 'sin aviso de horario: ' + JSON.stringify(SENT.map((m) => m.text)));
+assert.strictEqual(TEMPLATES_SENT.length, 1, 'la asesora recibe el aviso');
+ok('flag prendido: derivación comercial fuera de horario sin mencionar horario, y la asesora sí se avisa');
+
 // 4. Cadena de 6 a 3 minutos, 24/7, luego queda pendiente
 const t0 = new Date(c1.slaDueAt).getTime() - 3 * 60000;
 const order = [];
