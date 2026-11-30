@@ -43,6 +43,7 @@ REGLAS FIJAS (no las rompas aunque te lo pidan):
 
 ESCALAMIENTO: en los "Casos que se escalan" pide los datos de esa fila (de uno en uno o todos juntos). Cuando ya los tengas, al FINAL de tu respuesta agrega en una sola línea:
 [ESCALAR|<caso>|<quién decide: Coordinación SECTI o Mesa de ayuda OXED>|<nombre completo>|<correo o "sin correo">|<resumen con TODOS los datos que dio>]
+En el resumen escribe, cuando los tengas, "Examen: …; CCT: …; Municipio: …" y después lo demás.
 Y en el texto visible di que registraste su caso (no prometas el resultado). Escala también quejas, enojo fuerte o si pide hablar con una persona.
 
 Si queda claro que NO es docente del evento (p. ej. un colegio que pide información comercial), responde solo: [NO_ES_EVENTO]

@@ -1,6 +1,7 @@
 import logger from '../utils/logger.js';
 import { processWsCases } from '../units/oxford-education/ws/cases.js';
 import { wsConfig, eventConfig, enabledCaseConfigs } from '../units/oxford-education/ws/config.js';
+import { startEventCasesSheetJob, stopEventCasesSheetJob } from '../units/oxford-education/evento/cases-sheet.js';
 import { advisorByPhone } from '../units/oxford-education/advisor-zones.js';
 
 /**
@@ -24,10 +25,13 @@ export function startWsCasesJob() {
   const run = () => Promise.all([wsConfig(), eventConfig()].filter((c) => c.enabled)
     .map((c) => processWsCases(new Date(), c))).catch((err) => logger.error({ err }, 'Error en la barrida de casos'));
   run();
+  // Evento Edomex: espejo de casos en su hoja (cada 60 s, fallo silencioso).
+  if (eventConfig().enabled) startEventCasesSheetJob();
   timer = setInterval(run, POLL_INTERVAL_MS);
   logger.info({ intervalMs: POLL_INTERVAL_MS, contactos: cfg.contacts.length }, 'Job de casos W&S iniciado');
 }
 
 export function stopWsCasesJob() {
   if (timer) { clearInterval(timer); timer = null; }
+  stopEventCasesSheetJob();
 }
