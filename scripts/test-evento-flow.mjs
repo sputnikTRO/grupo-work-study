@@ -258,7 +258,7 @@ ok('ATIENDO tardío y LISTO desde un contacto del evento');
 reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } }; WINDOW_OPEN = false;
 CHAT_REPLY = 'ok [ESCALAR|Código no funciona|Mesa de ayuda OXED|Luis Pérez Gómez|luis@ejemplo.mx|probó todos los pasos]';
 await handleMessage(msg('ya probé todo y no funciona'), 'pnid');
-assert.ok(TEMPLATES_SENT.some((t) => t.name === 'caso_ws_ox' && t.to.endsWith('5500000001')), 'plantilla de respaldo a Karen');
+assert.ok(TEMPLATES_SENT.some((t) => t.name === 'caso_ws_ox' && t.to.endsWith('5500000001') && t.params[5].startsWith('[EVENTO EDOMEX') && t.params[5].includes('Quién decide')), 'plantilla de respaldo a Karen');
 ok('ventana cerrada → aviso con caso_ws_ox');
 
 // 7. GUARD: en modo evento nunca hay handoff comercial ni ruteo por zona
