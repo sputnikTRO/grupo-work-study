@@ -15,9 +15,11 @@ import { sendTextMessage } from '../whatsapp.js';
 import { chat } from '../../../core/ai/claude.js';
 import { renameLegacyPersona } from '../../../core/ai/persona-name.js';
 import { isStrongEventIntent, isWeakEventIntent, isEventExit, isFiltroOption3 } from './intent.js';
-import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK } from './prompt.js';
+import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, TAG_PEDIR_CODIGO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK } from './prompt.js';
 import { createCase } from '../ws/cases.js';
 import { eventConfig } from '../ws/config.js';
+import * as codes from './codes.js';
+import prisma from '../../../core/database/client.js';
 
 export const EVENT_NODE = 'evento';
 export const FILTRO_OPCION_3 = '3.- Soy docente del Edomex y tengo dudas de mi examen Oxford TCC';
@@ -115,9 +117,121 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
   return await eventTurn(ctx, text, h);
 }
 
+async function setEvento(ctx, patch) {
+  const evento = { ...(ctx.conv.metadata?.evento || {}), activo: true, ...patch };
+  ctx.conv.metadata = await conversationService.mergeMetadata(ctx.conv.id, { evento });
+}
+
+async function createEventCase(ctx, { caso, decide, nombre, correo, resumen }) {
+  try {
+    const c = await createCase({
+      conv: ctx.conv, contact: ctx.contact, phone: ctx.phone, programa: 'evento_edomex',
+      draft: { fullName: nombre || 'sin nombre', email: correo || 'sin correo', stage: caso || 'Evento Edomex', description: resumen || '—' },
+      motivo: decide || 'Mesa de ayuda OXED',
+    });
+    ctx.log.info({ caseNumber: c?.caseNumber, caso }, 'Evento Edomex: caso escalado');
+    return c;
+  } catch (err) {
+    ctx.log.error({ err }, 'ALERTA: no se pudo crear el caso del evento');
+    return null;
+  }
+}
+
+/** Entrega el código: el texto real va a WhatsApp; en la DB y el historial queda enmascarado. */
+async function deliverCode(ctx, row, nombre, correo) {
+  await codes.logRequest({ phone: ctx.phone, conversationId: ctx.conv.id, fullName: nombre, email: correo, outcome: 'entregado', participantId: row.id, exam: row.exam || null });
+  const text = codes.codeMessage(row);
+  await sendTextMessage(ctx.phone, text);
+  const masked = text.replace(row.code, '[código enviado]');
+  await messageService.createOutbound(ctx.conv.id, masked);
+  await store.addMessage(ctx.conv.id, 'assistant', masked);
+  await setEvento(ctx, { paso: null, nombre: null, correo: null, ids: null, exams: null });
+  ctx.log.info({ participantId: row.id, exam: row.exam }, 'Evento Edomex: código entregado');
+  return { handled: true, evento: true };
+}
+
+/** Consulta de código determinística. null = no es de código, sigue el LLM del evento. */
+async function codeTurn(ctx, text) {
+  const meta = ctx.conv.metadata?.evento || {};
+  const { phone, conv } = ctx;
+
+  if (meta.paso === 'codigo_examen') {
+    const choice = codes.examChoice(text, meta.exams || []);
+    if (choice) {
+      const rows = await prisma.eventParticipant.findMany({ where: { id: { in: meta.ids || [] } } });
+      const row = rows.find((r) => r.exam === choice);
+      if (row) return deliverCode(ctx, row, meta.nombre, meta.correo);
+    }
+    await setEvento(ctx, { paso: null });
+    return null;
+  }
+
+  const parsed = codes.parseNameEmail(text);
+  const trigger = codes.wantsCode(text);
+  if (meta.paso !== 'codigo' && !trigger) return null;
+  if (meta.paso === 'codigo' && !parsed.email && !parsed.name) { await setEvento(ctx, { paso: null }); return null; }
+  if (trigger && !parsed.email && !parsed.name) {
+    await setEvento(ctx, { paso: 'codigo' });
+    await say(ctx, codes.TXT_PEDIR_DATOS);
+    return { handled: true, evento: true };
+  }
+  const nombre = parsed.name || meta.nombre;
+  const correo = parsed.email || meta.correo;
+  if (!correo) { await setEvento(ctx, { paso: 'codigo', nombre }); await say(ctx, codes.TXT_PEDIR_CORREO); return { handled: true, evento: true }; }
+  if (!nombre) { await setEvento(ctx, { paso: 'codigo', correo }); await say(ctx, codes.TXT_PEDIR_NOMBRE); return { handled: true, evento: true }; }
+
+  const fails = await codes.recentFailures(phone);
+  if (fails >= codes.MAX_FALLIDOS_HORA) {
+    await codes.logRequest({ phone, conversationId: conv.id, fullName: nombre, email: correo, outcome: 'limite' });
+    await createEventCase(ctx, { caso: 'No aparezco en lista', decide: 'Coordinación SECTI', nombre, correo, resumen: `${codes.MAX_FALLIDOS_HORA} intentos fallidos de consulta de código en 1 hora. Último intento: ${nombre} / ${correo}` });
+    await setEvento(ctx, { paso: null, nombre: null, correo: null });
+    await say(ctx, TEXTO_ESCALAMIENTO);
+    return { handled: true, evento: true };
+  }
+
+  if (!(await codes.listLoaded())) {
+    await codes.logRequest({ phone, conversationId: conv.id, fullName: nombre, email: correo, outcome: 'pendiente_lista' });
+    await setEvento(ctx, { paso: null, nombre: null, correo: null });
+    await say(ctx, codes.TXT_PENDIENTE);
+    return { handled: true, evento: true };
+  }
+
+  const res = await codes.lookup(nombre, correo);
+  if (res.kind === 'match') {
+    const exams = [...new Set(res.rows.map((r) => r.exam).filter(Boolean))];
+    if (res.rows.length > 1 && exams.length > 1) {
+      await codes.logRequest({ phone, conversationId: conv.id, fullName: nombre, email: correo, outcome: 'multiple_examen' });
+      await setEvento(ctx, { paso: 'codigo_examen', nombre, correo, ids: res.rows.map((r) => r.id), exams });
+      await say(ctx, codes.examQuestion(exams));
+      return { handled: true, evento: true };
+    }
+    return deliverCode(ctx, res.rows[0], nombre, correo);
+  }
+
+  await codes.logRequest({ phone, conversationId: conv.id, fullName: nombre, email: correo, outcome: 'fallido', detail: res.kind });
+  if (res.kind === 'solo_nombre' || res.kind === 'solo_correo') {
+    await createEventCase(ctx, { caso: 'Corrección de nombre o correo', decide: 'Mesa de ayuda OXED', nombre, correo,
+      resumen: `Consulta de código: coincide ${res.kind === 'solo_nombre' ? 'solo el nombre' : 'solo el correo'} con la lista. Datos que dio: ${nombre} / ${correo}` });
+    await setEvento(ctx, { paso: null, nombre: null, correo: null });
+    await say(ctx, `Hola, teacher. No te encuentro con esos datos. ${TEXTO_ESCALAMIENTO.replace('Gracias, teacher. ', '')}`);
+    return { handled: true, evento: true };
+  }
+  if (fails + 1 >= codes.MAX_FALLIDOS_HORA) {
+    await createEventCase(ctx, { caso: 'No aparezco en lista', decide: 'Coordinación SECTI', nombre, correo, resumen: `No aparece en la lista tras ${fails + 1} intentos. Datos: ${nombre} / ${correo}. Falta CCT y municipio.` });
+    await setEvento(ctx, { paso: null, nombre: null, correo: null });
+    await say(ctx, 'Gracias por tus datos, teacher. No te encuentro en las listas de este proceso; la selección la realiza la SECTI. Ya pasé tu caso a la coordinación para que lo revise; te responderemos en un máximo de 20 minutos.');
+    return { handled: true, evento: true };
+  }
+  await setEvento(ctx, { paso: 'codigo', nombre: null, correo: null });
+  await say(ctx, codes.TXT_NO_ENCONTRADO);
+  return { handled: true, evento: true };
+}
+
 async function eventTurn(ctx, text, h) {
   const { conv, contact, phone, log } = ctx;
   await store.addMessage(conv.id, 'user', text);
+  const coded = await codeTurn(ctx, text);
+  if (coded) return coded;
   const history = renameLegacyPersona(await store.getHistory(conv.id), 'oxford_education').map((m) => ({ role: m.role, content: m.content }));
   const last = history[history.length - 1];
   if (last && last.role === 'user' && last.content === text) history.pop();
@@ -131,21 +245,17 @@ async function eventTurn(ctx, text, h) {
     return { handled: false }; // contesta el LLM comercial de siempre
   }
 
+  if (TAG_PEDIR_CODIGO.test(raw || '')) {
+    await setEvento(ctx, { paso: 'codigo' });
+    await say(ctx, codes.TXT_PEDIR_DATOS);
+    return { handled: true, evento: true };
+  }
   const cfg = eventConfig();
   const esc = TAG_ESCALAR.exec(raw || '');
   let reply = sanitizeEventReply(stripTags(raw), cfg.contacts);
   if (esc) {
     const [, caso, decide, nombre, correo, resumen] = esc.map((x) => (x || '').trim());
-    try {
-      const c = await createCase({
-        conv, contact, phone, programa: 'evento_edomex',
-        draft: { fullName: nombre || 'sin nombre', email: correo || 'sin correo', stage: caso || 'Evento Edomex', description: resumen || text },
-        motivo: decide || 'Mesa de ayuda OXED',
-      });
-      log.info({ caseNumber: c?.caseNumber, caso }, 'Evento Edomex: caso escalado');
-    } catch (err) {
-      log.error({ err }, 'ALERTA: no se pudo crear el caso del evento');
-    }
+    await createEventCase(ctx, { caso, decide, nombre, correo, resumen: resumen || text });
     if (!/20 minutos/.test(reply)) reply = TEXTO_ESCALAMIENTO;
   }
   await say(ctx, reply || 'Hola, teacher. ¿Me cuentas tu duda sobre tu examen Oxford TCC? Con gusto te ayudo.');

@@ -455,3 +455,42 @@ por prospecto de Ox y Ed. Diseño aprobado en nov-2026.
   se excluye por los últimos 10 dígitos, así cubre el bug del "1" doble.
 - Tests: `tests/panel/*.test.js`. Vista previa local con datos de ejemplo:
   `scratchpad/panel-preview.mjs` (no se commitea).
+
+## Evento Edomex en Ox (`src/units/oxford-education/evento/`) — TEMPORAL
+
+Docentes del Estado de México (programa SECTI, licitación LPNP-115-2026) que presentan Oxford TCC.
+Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente como antes**
+(`scripts/test-evento-equivalencia.sh` compara la traza contra 7be7e0e).
+
+- **No escribe en el Sheet.** La opción "3.- Soy docente del Edomex…" de `filtro_previo` la
+  inyecta el código solo con el flag prendido. No toca prompts, FAQs ni guardarraíles de Ox, Ed o W&S.
+- **Base y prompt propios:** `docs/kb-evento-edomex.md` + `evento/prompt.js` (sin FAQ comercial ni
+  base W&S; sin la fila de SEP/DGAIR/CENNI hasta que el cliente la valide).
+- **Entrada:** intención sin LLM (`evento/intent.js`) u opción 3. "Menú", "regresar" o
+  "volver al inicio" salen al menú principal.
+- **Guard:** con el flag prendido, una conversación en modo evento nunca hace handoff comercial ni
+  ruteo por zona (`actions.js` → `isEventConversation`).
+- **Consulta de código** (`evento/codes.js`, sin LLM): nombre completo + correo deben coincidir con la
+  misma fila de `event_participants`; varios exámenes → pregunta cuál; máx. 3 fallidos/hora por número.
+  La bitácora `event_code_requests` nunca guarda el código; el mensaje queda enmascarado en la DB.
+- **Escalamiento:** `support_cases` con `programa = 'evento_edomex'`, cadena `OXED_EVENT_CONTACTS`
+  (orden de aviso), 3 min (`OXED_EVENT_SLA_MINUTES`), 24/7. Texto libre con la ventana de 24 h
+  abierta; si no, plantilla `caso_ws_ox` de respaldo (`OXED_EVENT_TEMPLATE`). ATIENDO/LISTO/PENDIENTES
+  funcionan para los 6 contactos.
+
+**Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
+de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".
+
+**Apagarlo:** `railway variable set OXED_EVENT_ENABLED=false`. Las conversaciones que estaban en modo
+evento salen limpias al flujo normal en su siguiente mensaje (bienvenida + filtro_previo).
+
+**Lista** (nunca al repo ni al Sheet), contra la DB de prod (ver "DB de prod desde local"):
+```
+node scripts/load-event-list.mjs lista.xlsx                      # dry-run: mapeo y validación
+node scripts/load-event-list.mjs lista.xlsx --confirm --replace  # carga
+node scripts/load-event-list.mjs --pending [--notify]            # consultas que esperaban la lista
+```
+Ejemplo ficticio de 20 filas: `docs/ejemplo-lista-evento.csv`.
+
+**Purgar al terminar:** `node scripts/purge-event-list.mjs` (dry-run) y luego `--confirm`. Borra
+`event_participants` y `event_code_requests`; los casos escalados se conservan.

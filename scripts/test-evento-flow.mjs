@@ -40,6 +40,9 @@ resetState();
 
 const LLM = [];
 const CASES = [];
+const PARTS = [];
+const REQS = [];
+const PERSISTED = [];
 let WINDOW_OPEN = true;
 const NOTIFS = [];
 import fs from 'node:fs';
@@ -94,6 +97,16 @@ mock.module('../src/core/database/client.js', {
       findMany: async ({ where }) => CASES.filter((c) => (!where.programa || c.programa === where.programa) && (typeof where.status === 'string' ? c.status === where.status : where.status?.in ? where.status.in.includes(c.status) : true) && (!where.slaDueAt || c.slaDueAt <= where.slaDueAt.lte) && (!where.notifyAt || c.notifyAt <= where.notifyAt.lte)).map((c) => ({ ...c })),
       updateMany: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id && (!where.status || (where.status.in ? where.status.in.includes(x.status) : x.status === where.status)) && (!where.assignedKey || x.assignedKey === where.assignedKey)); if (!c) return { count: 0 }; Object.assign(c, data); return { count: 1 }; },
     },
+    eventParticipant: {
+      count: async () => PARTS.length,
+      findMany: async ({ where }) => PARTS.filter((r) => (where.emailNorm ? r.emailNorm === where.emailNorm : true)
+        && (typeof where.nameNorm === 'string' ? r.nameNorm === where.nameNorm : where.nameNorm?.contains ? r.nameNorm.includes(where.nameNorm.contains) : true)
+        && (where.id?.in ? where.id.in.includes(r.id) : true)).map((r) => ({ ...r })),
+    },
+    eventCodeRequest: {
+      create: async ({ data }) => { REQS.push({ ...data, createdAt: new Date() }); return data; },
+      count: async ({ where }) => REQS.filter((r) => r.phone === where.phone && r.outcome === where.outcome).length,
+    },
     caseAttachment: { findMany: async () => [], updateMany: async () => ({ count: 0 }), count: async () => 0 },
     travelLead: { groupBy: async () => [] },   // carrusel de viajes → primera del track
   },
@@ -109,7 +122,7 @@ mock.module('../src/services/conversation.service.js', {
   },
 });
 mock.module('../src/services/message.service.js', {
-  namedExports: { createInbound: async () => ({}), createOutbound: async () => ({}) },
+  namedExports: { createInbound: async () => ({}), createOutbound: async (_id, t) => { PERSISTED.push(t); return {}; } },
 });
 mock.module('../src/units/oxford-education/lead.service.js', {
   namedExports: {
@@ -208,7 +221,7 @@ const lastChat = () => LLM.filter((c) => c.kind === 'chat').at(-1);
 
 // 1. Intención fuerte en conversación nueva → modo evento directo, sin bienvenida comercial
 reset(); CHAT_REPLY = 'Hola, teacher. Los códigos se enviaron por correo con el título Welcome to Oxford TCC. ¿Me ayudas a revisar en spam?';
-await handleMessage(msg('Buenas tardes, no me llegó mi código del examen'), 'pnid');
+await handleMessage(msg('Buenas tardes, los audios del examen no cargan'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'evento');
 assert.ok(!SENT.some((m) => m.text.includes('Gracias por escribir a Oxford Education')), 'sin bienvenida comercial');
 assert.ok(lastChat().systemPrompt.includes('BASE DE CONOCIMIENTO') && lastChat().systemPrompt.includes('assessmentq.com/code'), 'prompt aislado del evento');
@@ -294,6 +307,59 @@ ok('palabra débil a media navegación comercial no entra; intención fuerte sí
 const s = sanitizeEventReply('Escríbele a Karen Méndez al 55 0000 0001 o entra a https://otro.com/x', eventConfig().contacts);
 assert.ok(!/Karen|0000 0001|otro\.com/.test(s)); assert.ok(s.includes('assessmentq.com/code'));
 ok('guardarraíl: quita nombres/teléfonos del equipo y links no oficiales');
+
+// 12-17. Consulta de código determinística
+const P = (full, email, exam, code) => ({ id: 'p' + (PARTS.length + 1), fullName: full, nameNorm: full.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), email, emailNorm: email.toLowerCase(), exam, code });
+const enEvento = () => { reset(); REQS.length = 0; PERSISTED.length = 0; DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } }; };
+// sin lista → pendiente de verificar
+enEvento(); PARTS.length = 0;
+await handleMessage(msg('No me llegó mi código'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('nombre completo'));
+await handleMessage(msg('Ana María López Pérez ana.lopez@ejemplo.mx'), 'pnid');
+assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.ok(SENT.at(-1).text.includes('en cuanto lo confirme'));
+ok('sin lista cargada → guarda nombre y correo como pendiente de verificar');
+PARTS.push(P('ANA MARÍA LÓPEZ PÉREZ', 'ana.lopez@ejemplo.mx', 'Diagnóstico', 'QWE-456-RTY'));
+PARTS.push(P('Luis Gómez Ruiz', 'luis@ejemplo.mx', 'Diagnóstico', 'LUI-111-AAA'));
+PARTS.push(P('Luis Gómez Ruiz', 'luis@ejemplo.mx', 'Certificación', 'LUI-222-BBB'));
+// nombre y correo correctos (acentos, mayúsculas, espacios dobles) → código
+enEvento();
+await handleMessage(msg('Necesito mi código, soy ana  maria lopez perez, ANA.LOPEZ@ejemplo.mx'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('QWE-456-RTY') && SENT.at(-1).text.includes('assessmentq.com/code'));
+assert.ok(!PERSISTED.some((t) => t.includes('QWE-456-RTY')), 'el código no se guarda en la DB: ' + JSON.stringify(PERSISTED));
+assert.ok(!JSON.stringify(REQS).includes('QWE-456-RTY'), 'ni en la bitácora');
+assert.strictEqual(REQS.at(-1).outcome, 'entregado');
+ok('nombre + correo correctos → código (sin guardarlo en DB ni bitácora)');
+// solo nombre → no
+enEvento();
+await handleMessage(msg('No me llegó mi código: Ana María López Pérez, otra@ejemplo.mx'), 'pnid');
+assert.ok(!SENT.some((m) => m.text.includes('QWE-456-RTY'))); assert.ok(SENT.some((m) => m.text.includes('No te encuentro')));
+assert.strictEqual(CASES.at(-1).stage, 'Corrección de nombre o correo');
+ok('solo coincide el nombre → no da código y escala Corrección de nombre o correo');
+// correo de otra persona → no
+enEvento();
+await handleMessage(msg('Dame mi código: Pedro Sánchez Mora luis@ejemplo.mx'), 'pnid');
+assert.ok(!SENT.some((m) => /LUI-/.test(m.text))); assert.strictEqual(REQS.at(-1).outcome, 'fallido');
+ok('correo de otra persona → no da código');
+// varios exámenes → pregunta cuál
+enEvento();
+await handleMessage(msg('no me llegó mi código'), 'pnid');
+await handleMessage(msg('Luis Gómez Ruiz luis@ejemplo.mx'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('1.- Diagnóstico') && !/LUI-/.test(SENT.at(-1).text));
+await handleMessage(msg('2'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('LUI-222-BBB') && !SENT.at(-1).text.includes('LUI-111-AAA'));
+ok('varios exámenes → pregunta cuál y da solo ese');
+// 3 fallidos en 1 hora → escala
+enEvento();
+for (let i = 0; i < 3; i++) await handleMessage(msg(`necesito mi código Nadie Existe Tal${'a'.repeat(i)} nadie${i}@x.mx`), 'pnid');
+assert.strictEqual(CASES.at(-1).stage, 'No aparezco en lista');
+await handleMessage(msg('necesito mi código Ana María López Pérez ana.lopez@ejemplo.mx'), 'pnid');
+assert.ok(!SENT.at(-1).text.includes('QWE-456-RTY'), 'con el límite alcanzado ya no consulta'); assert.strictEqual(REQS.at(-1).outcome, 'limite');
+ok('3 intentos fallidos en 1 hora → escala y deja de consultar');
+// el LLM detecta que pide su código → flujo determinístico
+enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]';
+await handleMessage(msg('oiga y lo de mi acceso?'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('nombre completo') && DB_CONV.metadata.evento.paso === 'codigo');
+ok('[PEDIR_CODIGO] del LLM → pide nombre y correo (sin LLM para el código)');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
