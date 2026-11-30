@@ -40,6 +40,7 @@ resetState();
 
 const LLM = [];
 const CASES = [];
+const HIST = [];
 const PARTS = [];
 const REQS = [];
 const PERSISTED = [];
@@ -135,9 +136,9 @@ mock.module('../src/units/oxford-education/store.js', {
   namedExports: {
     acquireContactLock: async () => true,
     releaseContactLock: async () => {},
-    getHistory: async () => [],
+    getHistory: async () => HIST.slice(),
     formatForClaude: (h) => h,
-    addMessage: async () => {},
+    addMessage: async (_id, role, content) => { HIST.push({ role, content }); },
   },
 });
 mock.module('../src/units/oxford-education/whatsapp.js', {
@@ -216,7 +217,7 @@ const { sanitizeEventReply } = await import('../src/units/oxford-education/event
 const msg = (text, from = '5215500000000') => ({ from, id: 'wamid.x', type: 'text', text: { body: text } });
 let pass = 0; const ok = (n) => { console.log('  ✓ ' + n); pass++; };
 const FLOW = FLOW_ROWS;
-const reset = () => { resetState(); flowRowsOverride = FLOW; CASES.length = 0; NOTIFS.length = 0; LLM.length = 0; WINDOW_OPEN = true; };
+const reset = () => { HIST.length = 0; resetState(); flowRowsOverride = FLOW; CASES.length = 0; NOTIFS.length = 0; LLM.length = 0; WINDOW_OPEN = true; };
 const lastChat = () => LLM.filter((c) => c.kind === 'chat').at(-1);
 
 // 1. Intención fuerte en conversación nueva → modo evento directo, sin bienvenida comercial
@@ -405,6 +406,20 @@ enEvento(); DB_CONV.metadata = { evento: { activo: true, paso: 'codigo' } };
 await handleMessage(msg('Rafael Troncoso'), 'pnid');
 assert.strictEqual(DB_CONV.metadata.evento.nombre, 'RAFAEL TRONCOSO'); assert.ok(SENT.at(-1).text.includes('correo'));
 ok('nombre sin correo → lo guarda y pide el correo');
+
+// 21. Guardarraíl: el nombre de pila del docente NO se toca (solo nombres completos del equipo) y ** → *
+assert.strictEqual(sanitizeEventReply('¡Gracias, Karen! Revisa **Welcome to Oxford TCC**', eventConfig().contacts), '¡Gracias, Karen! Revisa *Welcome to Oxford TCC*');
+assert.ok(!/Karen Méndez/.test(sanitizeEventReply('Te atiende Karen Méndez', eventConfig().contacts)));
+ok('guardarraíl: respeta el nombre del docente, quita nombres completos del equipo y corrige **negritas**');
+
+// 22. El LLM pidió nombre y correo por su cuenta → el siguiente mensaje con nombre + correo se busca sin LLM
+enEvento(); PARTS.length = 0; CHAT_REPLY = 'Si no lo encuentras, compárteme tu nombre completo y tu correo y con eso te ayudo.';
+await handleMessage(msg('No'), 'pnid');
+LLM.length = 0; CHAT_REPLY = '¡Gracias! Déjame buscarte el código con esos datos.';
+await handleMessage(msg('Karen Stephany Miranda Ponce mpk.prueba@ejemplo.mx'), 'pnid');
+assert.strictEqual(LLM.filter((c) => c.kind === 'chat').length, 0, 'no pasa por el LLM');
+assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.strictEqual(REQS.at(-1).fullName, 'KAREN STEPHANY MIRANDA PONCE');
+ok('nombre + correo tras una petición del LLM → consulta determinística (sin "déjame buscarte")');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
