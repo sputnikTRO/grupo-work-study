@@ -68,11 +68,14 @@ async function setMode(ctx, activo) {
 export function sanitizeEventReply(text, contacts = []) {
   let out = String(text || '');
   out = out.replace(/(\+?\d[\d\s-]{8,}\d)/g, (m) => (m.replace(/\D/g, '').length >= 10 ? '[dato interno]' : m));
+  // Solo nombres COMPLETOS del equipo ("Karen Méndez"): un nombre de pila suelto
+  // puede ser el del docente (p. ej. "Karen Stephany").
   for (const c of contacts) {
-    for (const n of [c.nombre, ...c.nombre.split(/\s+/).slice(0, 1)]) {
-      if (n && n.length > 3) out = out.replace(new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), 'el equipo de soporte');
-    }
+    const n = String(c.nombre || '').trim();
+    if (n.split(/\s+/).length >= 2) out = out.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'el equipo de soporte');
   }
+  // WhatsApp usa *negritas* con un asterisco; **x** se vería con asteriscos.
+  out = out.replace(/\*\*([^*]+)\*\*/g, '*$1*');
   out = out.replace(/https?:\/\/[^\s)]+/g, (u) => (u.startsWith(EVENT_LINK.replace('/code', '')) ? u : EVENT_LINK));
   return out;
 }
@@ -176,7 +179,14 @@ async function codeTurn(ctx, text) {
   }
 
   const parsed = codes.parseNameEmail(text);
-  const trigger = codes.wantsCode(text);
+  let trigger = codes.wantsCode(text);
+  // Nombre + correo en un mensaje cuando la plática va de su código (aunque el
+  // LLM los haya pedido por su cuenta): se busca aquí, nunca lo "busca" el LLM.
+  if (!trigger && meta.paso !== 'codigo' && parsed.email && parsed.name) {
+    const hist = await store.getHistory(conv.id).catch(() => []);
+    const lastBot = [...hist].reverse().find((m) => m.role === 'assistant')?.content || '';
+    if (/c[oó]digo|welcome to oxford|correo/i.test(lastBot)) trigger = true;
+  }
   if (meta.paso !== 'codigo' && !trigger) return null;
   if (meta.paso === 'codigo' && !parsed.email && !parsed.name) { await setEvento(ctx, { paso: null }); return null; }
   if (trigger && !parsed.email && !parsed.name) {
