@@ -33,12 +33,22 @@ export function isEventConversation(conv) {
   return Boolean(conv && (conv.flowNode === EVENT_NODE || conv.metadata?.evento?.activo));
 }
 
-/** Con el flag prendido, filtro_previo muestra la opción 3. Devuelve un grafo nuevo (no muta el caché). */
+export const BIENVENIDA_24H = 'Estoy disponible las 24 horas.';
+const HORARIO_RE = /Nuestro horario de atenci[oó]n es[^.]*\.\s*/i;
+
+/**
+ * Con el flag prendido (sin escribir en el Sheet; grafo nuevo, no muta el caché):
+ *   - filtro_previo muestra la opción 3;
+ *   - la bienvenida dice que Ox está disponible 24 horas en lugar del horario L–V 9–18.
+ */
 export function withEventOption(graph) {
   if (!graph || !isEventEnabled() || !graph.filtro_previo) return graph;
+  const out = { ...graph };
   const fp = graph.filtro_previo;
-  if (String(fp.texto || '').includes(FILTRO_OPCION_3)) return graph;
-  return { ...graph, filtro_previo: { ...fp, texto: `${fp.texto}\n${FILTRO_OPCION_3}` } };
+  if (!String(fp.texto || '').includes(FILTRO_OPCION_3)) out.filtro_previo = { ...fp, texto: `${fp.texto}\n${FILTRO_OPCION_3}` };
+  const bv = graph.bienvenida;
+  if (bv && HORARIO_RE.test(bv.texto || '')) out.bienvenida = { ...bv, texto: bv.texto.replace(HORARIO_RE, `${BIENVENIDA_24H} `) };
+  return out;
 }
 
 async function say(ctx, text) {

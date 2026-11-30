@@ -234,6 +234,7 @@ ok('intención fuerte → modo evento directo con prompt aislado (sin FAQ comerc
 reset();
 await handleMessage(msg('Hola'), 'pnid');
 assert.ok(SENT[1].text.includes('3.- Soy docente del Edomex'), 'opción 3 visible');
+assert.ok(SENT[0].text.includes('Estoy disponible las 24 horas.') && !SENT[0].text.includes('9:00 a 18:00'), 'bienvenida 24 h con el flag: ' + SENT[0].text);
 SENT.length = 0;
 await handleMessage(msg('3'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'evento'); assert.ok(SENT[0].text.startsWith('Hola, teacher'));
@@ -369,6 +370,7 @@ await handleMessage(msg('Hola, sigo con mi duda'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'filtro_previo', 'entra al flujo normal como conversación nueva');
 assert.ok(SENT[0].text.includes('Gracias por escribir a Oxford Education'), 'bienvenida normal');
 assert.ok(!SENT[1].text.includes('3.- Soy docente'), 'sin opción 3 con el flag apagado');
+assert.ok(SENT[0].text.includes('9:00 a 18:00') && !SENT[0].text.includes('24 horas'), 'bienvenida original con el flag apagado');
 assert.strictEqual(DB_CONV.metadata.evento.activo, false);
 const r2 = await executeHandoffToAdvisor({ ...DB_LEAD, state: 'Jalisco', municipality: 'Guadalajara' }, { ...DB_CONV, metadata: { evento: { activo: true } } }, { id: 'c1' }, 'prueba');
 assert.notStrictEqual(r2.blockedByEvent, true, 'con el flag apagado el guard no aplica');
