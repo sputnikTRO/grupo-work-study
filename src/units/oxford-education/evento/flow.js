@@ -27,6 +27,7 @@ export const isEventEnabled = () => Boolean(env.OXED_EVENT_ENABLED);
 
 /** ¿Esta conversación está en modo evento? (lo usa el guard anti-handoff). */
 export function isEventConversation(conv) {
+  if (!isEventEnabled()) return false; // flag apagado: nada del evento aplica
   return Boolean(conv && (conv.flowNode === EVENT_NODE || conv.metadata?.evento?.activo));
 }
 
@@ -70,7 +71,18 @@ export function sanitizeEventReply(text, contacts = []) {
  * @returns {Promise<null|{handled:boolean}>} null = no es del evento, sigue el flujo normal
  */
 export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h }) {
-  if (!isEventEnabled()) return null;
+  if (!isEventEnabled()) {
+    // Flag apagado con una conversación que quedó en modo evento: sale limpia y
+    // este mismo mensaje entra al flujo normal como conversación nueva
+    // (bienvenida + filtro_previo). Sin conversaciones del evento, no hace nada.
+    if (currentFlowNode === EVENT_NODE) {
+      await setMode(ctx, false);
+      await h.persistFlowNode(ctx.conv, null);
+      ctx.log.info('Evento apagado: conversación sale del modo evento al flujo normal');
+      return { restart: true };
+    }
+    return null;
+  }
   const active = currentFlowNode === EVENT_NODE;
 
   if (active) {

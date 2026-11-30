@@ -95,6 +95,7 @@ export async function tryDeterministicFlow(params, { skipWs = false } = {}) {
   // sin handoff comercial. Con el flag apagado no hace nada.
   if (!skipWs) {
     const ev = await handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h: wsHelpers() });
+    if (ev?.restart) return tryDeterministicFlow({ ...params, conv }, { skipWs });
     if (ev) return ev;
   }
 
