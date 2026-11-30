@@ -6,7 +6,7 @@ import { env } from '../../../config/env.js';
 import { normalizePhone } from '../../../utils/phone.js';
 
 /** "Nombre|tel; Nombre|tel" → [{ key, nombre, apodo, phone }] en orden de escalamiento. */
-export function parseSupportContacts(spec) {
+export function parseSupportContacts(spec, prefix = 'ws') {
   return String(spec || '')
     .split(';')
     .map((s) => s.trim())
@@ -15,13 +15,15 @@ export function parseSupportContacts(spec) {
       const [nombre, tel] = entry.split('|').map((x) => (x || '').trim());
       if (!nombre || !tel) return null;
       const phone = normalizePhone(tel).replace('+', '');
-      return { key: `ws${i + 1}`, orden: i + 1, nombre, apodo: nombre.split(/\s+/)[0], phone };
+      return { key: `${prefix}${i + 1}`, orden: i + 1, nombre, apodo: nombre.split(/\s+/)[0], phone };
     })
     .filter(Boolean);
 }
 
 export function wsConfig() {
   return {
+    programa: 'ws',
+    label: 'W&S · OTCC',
     enabled: Boolean(env.OXED_WS_ENABLED),
     contacts: parseSupportContacts(env.OXED_WS_SUPPORT_CONTACTS),
     slaMinutes: Number.isFinite(env.OXED_WS_SLA_MINUTES) ? env.OXED_WS_SLA_MINUTES : 30,
@@ -30,6 +32,32 @@ export function wsConfig() {
     templateImg: env.OXED_WS_TEMPLATE_IMG || '',
     templateLang: env.OXED_WS_TEMPLATE_LANG || 'es_MX',
   };
+}
+
+/** Evento Edomex: misma mecánica de casos, su propia cadena (3 min, 24/7) y texto antes que plantilla. */
+export function eventConfig() {
+  return {
+    programa: 'evento_edomex',
+    label: 'Evento Edomex · Oxford TCC',
+    enabled: Boolean(env.OXED_EVENT_ENABLED),
+    contacts: parseSupportContacts(env.OXED_EVENT_CONTACTS, 'ev'),
+    slaMinutes: Number.isFinite(env.OXED_EVENT_SLA_MINUTES) ? env.OXED_EVENT_SLA_MINUTES : 3,
+    slaHours: env.OXED_EVENT_SLA_HOURS || '24/7',
+    template: env.OXED_EVENT_TEMPLATE || '',
+    templateImg: '',
+    templateLang: env.OXED_WS_TEMPLATE_LANG || 'es_MX',
+    preferText: true,
+  };
+}
+
+/** Configuración de casos según el programa del caso ('ws' o 'evento_edomex'). */
+export function configFor(programa) {
+  return programa === 'evento_edomex' ? eventConfig() : wsConfig();
+}
+
+/** Programas con casos activos (su flag prendido). */
+export function enabledCaseConfigs() {
+  return [wsConfig(), eventConfig()].filter((c) => c.enabled);
 }
 
 export function isWsEnabled() {

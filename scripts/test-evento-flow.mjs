@@ -1,0 +1,299 @@
+// Uso: EV_ON=1 EQ_FLOW=<dump de Flujo Ori .json> EQ_FAQ=<dump de FAQ Oxford .json> node --experimental-test-module-mocks scripts/test-evento-flow.mjs
+import assert from 'node:assert';
+import { mock } from 'node:test';
+
+// ── Estado fake compartido (reseteable entre escenarios) ───────────────────
+const SENT = [];           // { to, text }
+const TEMPLATES_SENT = []; // { to, name, lang, params }
+let DB_CONV;
+let DB_LEAD;
+let officeHoursOverride = true;
+let EXTRACT_RESULT = {};
+let DB_TRAVEL_LEAD;              // lead de la unidad Travel (handoff cruzado)
+const TRAVEL_TEMPLATES = [];     // plantillas enviadas a la asesora de viajes    // lo que "extrae" el LLM en el próximo turno de solicitud_datos/ya_inscrito_stub
+let CHAT_REPLY = 'Claro, con gusto te cuento más sobre eso 😊'; // respuesta conversacional del respaldo LLM
+let ON_CHAT = null; // efecto opcional DURANTE la llamada al LLM (simula otro paso que escribe en el turno)
+
+function resetState() {
+  SENT.length = 0;
+  TEMPLATES_SENT.length = 0;
+  DB_CONV = { id: 'conv1', status: 'active', flowNode: null };
+  DB_LEAD = {
+    id: 'lead1', contactId: 'c1', temperature: 'nuevo', status: 'nuevo',
+    tags: [], notes: null, assignedAdvisor: null, zoneKey: undefined,
+    state: null, municipality: null, fullName: null, institutionName: null,
+    primaryProduct: null, primaryProductLabel: null, leadType: null, role: null,
+  };
+  officeHoursOverride = true;
+  EXTRACT_RESULT = {};
+  DB_TRAVEL_LEAD = {
+    id: 'tlead1', contactId: 'c1', status: 'nuevo', ticketNumber: 77,
+    parentName: null, schoolCode: null, programInterest: null, destination: null,
+    leadType: null, assignedAdvisor: null, notes: null, travelerName: null, travelerAge: null,
+  };
+  TRAVEL_TEMPLATES.length = 0;
+  CHAT_REPLY = 'Claro, con gusto te cuento más sobre eso 😊';
+  ON_CHAT = null;
+}
+resetState();
+
+
+const LLM = [];
+const CASES = [];
+let WINDOW_OPEN = true;
+const NOTIFS = [];
+import fs from 'node:fs';
+const FLOW_ROWS = JSON.parse(fs.readFileSync(process.env.EQ_FLOW,'utf8'));
+const FAQ_ROWS = JSON.parse(fs.readFileSync(process.env.EQ_FAQ,'utf8'));
+mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-25T17:00:00Z') });
+// ── Mocks de infraestructura ─────────────────────────────────────────────────
+const noop = () => {};
+const logger = { info: noop, warn: noop, error: noop, debug: noop, fatal: noop, trace: noop };
+logger.child = () => logger;
+
+mock.module('../src/utils/logger.js', { defaultExport: logger });
+mock.module('../src/utils/phone.js', { namedExports: { normalizePhone: (p) => (String(p).startsWith('+') ? p : `+521${p}`) } });
+mock.module('../src/core/whatsapp/parser.js', {
+  namedExports: { extractMessageContent: (m) => ({ text: m.text?.body ?? '', type: 'text', mediaUrl: null }) },
+});
+mock.module('../src/core/ai/claude.js', {
+  namedExports: {
+    // Un solo mock cubre los DOS usos del LLM: el extractor estructurado
+    // (solicitud_datos/ya_inscrito_stub, systemPrompt distintivo) y el respaldo
+    // conversacional (processWithAI, prompt normal de Ori).
+    chat: async (systemPrompt, history, userMessage) => {
+      LLM.push({ kind: systemPrompt.includes('extractor de datos') ? 'extractor' : 'chat', systemPrompt, history, userMessage });
+      if (systemPrompt.includes('extractor de datos')) return JSON.stringify(EXTRACT_RESULT);
+      if (ON_CHAT) ON_CHAT();
+      return CHAT_REPLY;
+    },
+  },
+});
+mock.module('../src/config/env.js', {
+  namedExports: {
+    env: {
+      OXED_FOREIGN_LEAD_FALLBACK: 'meeting_link', OXED_EVENT_ENABLED: process.env.EV_ON === '1', OXED_EVENT_CONTACTS: 'Karen Méndez|5500000001; María José Rendón|5500000002; Jorge Gil|5500000003; Alberto Romero|5500000004; Iván Vázquez|5500000005; Julio Gerner|5500000006', OXED_EVENT_SLA_MINUTES: 3, OXED_EVENT_SLA_HOURS: '24/7', OXED_EVENT_TEMPLATE: 'caso_ws_ox',
+      OXED_ADVISOR_TEMPLATE_NAME: 'nuevo_lead_oxford',
+      OXED_ADVISOR_TEMPLATE_LANG: 'es_MX',
+      // Credenciales de TRAVEL: el handoff cruzado notifica a la asesora de
+      // viajes con el número y la plantilla de esa unidad, no con los de Ori.
+      WA_PHONE_NUMBER_ID_TRAVEL: 'pnid-travel',
+      TRAVEL_ADVISOR_TEMPLATE_NAME: 'nuevo_lead_travel',
+      TRAVEL_ADVISOR_TEMPLATE_LANG: 'es_MX',
+    },
+  },
+});
+mock.module('../src/core/database/client.js', {
+  // travelLead lo consulta pickAdvisor de Miri en el handoff cruzado.
+  defaultExport: {
+    oxfordLead: { groupBy: async () => [] },   // round-robin → primer asesor de la zona
+    supportCase: {
+      create: async ({ data }) => { const c = { id: 'case' + (CASES.length + 1), caseNumber: CASES.length + 1, triedKeys: [], attempts: [], ...data }; CASES.push(c); return { ...c }; },
+      update: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id); Object.assign(c, data); return { ...c }; },
+      findUnique: async ({ where }) => { const c = CASES.find((x) => x.id === where.id || x.caseNumber === where.caseNumber); return c ? { ...c } : null; },
+      findMany: async ({ where }) => CASES.filter((c) => (!where.programa || c.programa === where.programa) && (typeof where.status === 'string' ? c.status === where.status : where.status?.in ? where.status.in.includes(c.status) : true) && (!where.slaDueAt || c.slaDueAt <= where.slaDueAt.lte) && (!where.notifyAt || c.notifyAt <= where.notifyAt.lte)).map((c) => ({ ...c })),
+      updateMany: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id && (!where.status || (where.status.in ? where.status.in.includes(x.status) : x.status === where.status)) && (!where.assignedKey || x.assignedKey === where.assignedKey)); if (!c) return { count: 0 }; Object.assign(c, data); return { count: 1 }; },
+    },
+    caseAttachment: { findMany: async () => [], updateMany: async () => ({ count: 0 }), count: async () => 0 },
+    travelLead: { groupBy: async () => [] },   // carrusel de viajes → primera del track
+  },
+});
+mock.module('../src/services/contact.service.js', {
+  namedExports: { findOrCreate: async () => ({ id: 'c1', name: null, phone: '+5215500000000' }) },
+});
+mock.module('../src/services/conversation.service.js', {
+  namedExports: {
+    findActiveOrCreate: async () => ({ ...DB_CONV }),
+    mergeMetadata: async (_id, patch) => { DB_CONV.metadata = { ...(DB_CONV.metadata || {}), ...patch }; return { ...DB_CONV.metadata }; },
+    update: async (_id, data) => { Object.assign(DB_CONV, data); return { ...DB_CONV }; },
+  },
+});
+mock.module('../src/services/message.service.js', {
+  namedExports: { createInbound: async () => ({}), createOutbound: async () => ({}) },
+});
+mock.module('../src/units/oxford-education/lead.service.js', {
+  namedExports: {
+    findOrCreateOxfordLead: async () => ({ ...DB_LEAD }),
+    updateOxfordLead: async (_id, data) => { Object.assign(DB_LEAD, data); return { ...DB_LEAD }; },
+    getOxfordLeadById: async () => ({ ...DB_LEAD }),
+  },
+});
+mock.module('../src/units/oxford-education/store.js', {
+  namedExports: {
+    acquireContactLock: async () => true,
+    releaseContactLock: async () => {},
+    getHistory: async () => [],
+    formatForClaude: (h) => h,
+    addMessage: async () => {},
+  },
+});
+mock.module('../src/units/oxford-education/whatsapp.js', {
+  namedExports: {
+    sendTextMessage: async (to, text) => { SENT.push({ to, text }); },
+    sendTemplateMessage: async (to, name, lang, params) => { TEMPLATES_SENT.push({ to, name, lang, params }); },
+    sendImageMessage: async () => {}, sendTemplateWithImage: async () => {}, uploadMedia: async () => 'm', downloadMedia: async () => null,
+    markMessageAsRead: async () => {},
+  },
+});
+mock.module('../src/units/oxford-education/sheets-sync.js', {
+  namedExports: { syncOxfordLeadToSheet: async () => {}, deriveTemperature: () => 'warm' },
+});
+mock.module('../src/units/oxford-education/office-hours.js', {
+  namedExports: {
+    isWithinOfficeHours: () => officeHoursOverride,
+    OUT_OF_HOURS_NOTICE: 'las asesoras atienden de lunes a viernes de 9:00 a 18:00 (CDMX) y te contactarán en ese horario',
+  },
+});
+
+let flowRowsOverride = FLOW_ROWS;
+// ── Lado TRAVEL: el handoff cruzado crea el lead allá y notifica con SU
+// plantilla y SU phone_number_id (por eso el cliente de core, no el de Ori).
+mock.module('../src/services/lead.service.js', {
+  namedExports: {
+    findOrCreateTravelLead: async () => ({ ...DB_TRAVEL_LEAD }),
+    updateTravelLead: async (_id, d) => { Object.assign(DB_TRAVEL_LEAD, d); return { ...DB_TRAVEL_LEAD }; },
+    updateTravelLeadStatus: async (_id, st) => { DB_TRAVEL_LEAD.status = st; return { ...DB_TRAVEL_LEAD }; },
+    getTravelLeadById: async () => ({ ...DB_TRAVEL_LEAD }),
+    addMaterialSent: async () => {},
+  },
+});
+mock.module('../src/core/whatsapp/client.js', {
+  namedExports: {
+    sendTextMessage: async () => {},
+    sendTemplateMessage: async (to, name, lang, components, pnid) =>
+      { TRAVEL_TEMPLATES.push({ to, name, pnid, params: (components?.[0]?.parameters || []).map((x) => x.text) }); },
+    sendMediaMessage: async () => {},
+    sendMediaMessageByUrl: async () => {},
+  },
+});
+mock.module('../src/core/sheets/leads-sync.js', { namedExports: { syncLeadToSheet: async () => {} } });
+// buildTicketFields (travel/actions.js) busca el nombre canónico del colegio en
+// la hoja VIVA de precios; sin mock haría una llamada real a Google y la
+// notificación se perdería en silencio (sendAdvisorNotification traga su error).
+mock.module('../src/units/travel/prices.js', {
+  namedExports: {
+    findSchoolPrices: async () => null,
+    isQuotable: () => false, isSinglePrice: () => false,
+    isAllInclusiveHotel: () => false, isWinterBreakRow: () => false,
+  },
+});
+
+mock.module('../src/core/sheets/cache.js', {
+  namedExports: {
+    getOxfordFlowRows: async () => flowRowsOverride,
+    getOxfordFAQ: async () => FAQ_ROWS,
+    getWsOtccFAQ: async () => [],
+    // getSchool lo usa buildTicketFields de travel/actions.js en el handoff
+    // cruzado. Sin él, la notificación reventaba y se perdía en silencio: su
+    // catch traga el error para no tumbar el handoff.
+    getSchool: async () => null,
+  },
+});
+
+
+mock.module('../src/services/advisor-command.service.js', { namedExports: { isAdvisorWindowOpen: async () => WINDOW_OPEN, recordAdvisorCommand: async () => {} } });
+mock.module('../src/services/advisor-notification.service.js', { namedExports: { recordAdvisorNotification: async (n) => { NOTIFS.push(n); }, applyStatusUpdates: async () => {} } });
+
+const { handleMessage } = await import('../src/units/oxford-education/handler.js');
+const { executeHandoffToAdvisor } = await import('../src/units/oxford-education/actions.js');
+const { processWsCases } = await import('../src/units/oxford-education/ws/cases.js');
+const { eventConfig } = await import('../src/units/oxford-education/ws/config.js');
+const { handleWsSupportCommand } = await import('../src/units/oxford-education/ws/commands.js');
+const { sanitizeEventReply } = await import('../src/units/oxford-education/evento/flow.js');
+const msg = (text, from = '5215500000000') => ({ from, id: 'wamid.x', type: 'text', text: { body: text } });
+let pass = 0; const ok = (n) => { console.log('  ✓ ' + n); pass++; };
+const FLOW = FLOW_ROWS;
+const reset = () => { resetState(); flowRowsOverride = FLOW; CASES.length = 0; NOTIFS.length = 0; LLM.length = 0; WINDOW_OPEN = true; };
+const lastChat = () => LLM.filter((c) => c.kind === 'chat').at(-1);
+
+// 1. Intención fuerte en conversación nueva → modo evento directo, sin bienvenida comercial
+reset(); CHAT_REPLY = 'Hola, teacher. Los códigos se enviaron por correo con el título Welcome to Oxford TCC. ¿Me ayudas a revisar en spam?';
+await handleMessage(msg('Buenas tardes, no me llegó mi código del examen'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'evento');
+assert.ok(!SENT.some((m) => m.text.includes('Gracias por escribir a Oxford Education')), 'sin bienvenida comercial');
+assert.ok(lastChat().systemPrompt.includes('BASE DE CONOCIMIENTO') && lastChat().systemPrompt.includes('assessmentq.com/code'), 'prompt aislado del evento');
+assert.ok(!lastChat().systemPrompt.includes('FAQ') && !/Alphable|English Life/.test(lastChat().systemPrompt), 'sin FAQ ni catálogo comercial');
+assert.ok(!lastChat().systemPrompt.includes('Tutorial College') && !lastChat().systemPrompt.includes('reconocido por la SEP'), 'sin la fila roja');
+assert.ok(DB_CONV.metadata?.evento?.activo);
+ok('intención fuerte → modo evento directo con prompt aislado (sin FAQ comercial ni fila roja)');
+
+// 2. filtro_previo muestra opción 3 y la opción 3 entra al evento
+reset();
+await handleMessage(msg('Hola'), 'pnid');
+assert.ok(SENT[1].text.includes('3.- Soy docente del Edomex'), 'opción 3 visible');
+SENT.length = 0;
+await handleMessage(msg('3'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'evento'); assert.ok(SENT[0].text.startsWith('Hola, teacher'));
+ok('filtro_previo con flag → opción 3 → modo evento');
+
+// 3. Escalamiento: caso del evento, aviso a Karen (texto, ventana abierta), plantilla Escalamiento al docente, sin handoff comercial
+SENT.length = 0; TEMPLATES_SENT.length = 0;
+CHAT_REPLY = 'Gracias, teacher, ya registré tu caso. [ESCALAR|No aparezco en lista|Coordinación SECTI|Ana María López Pérez|ana@ejemplo.mx|CCT 15EPR0001X, municipio Toluca]';
+await handleMessage(msg('Ana María López Pérez, ana@ejemplo.mx, CCT 15EPR0001X, Toluca'), 'pnid');
+assert.strictEqual(CASES.length, 1); const c1 = CASES[0];
+assert.strictEqual(c1.programa, 'evento_edomex'); assert.strictEqual(c1.assignedKey, 'ev1'); assert.strictEqual(c1.status, 'asignado');
+assert.ok(SENT.some((m) => m.to.endsWith('5500000001') && m.text.includes('Quién decide: Coordinación SECTI')), 'aviso a Karen con Quién decide');
+assert.ok(SENT.some((m) => m.text.includes('máximo de 20 minutos')), 'plantilla Escalamiento al docente');
+assert.ok(!SENT.some((m) => /\[ESCALAR/.test(m.text)), 'no se filtra la etiqueta');
+assert.strictEqual(TEMPLATES_SENT.length, 0, 'ninguna plantilla comercial'); assert.ok(!DB_LEAD.assignedAdvisor);
+ok('escalamiento → caso evento, aviso a Karen por texto con "Quién decide", docente recibe Escalamiento');
+
+// 4. Cadena de 6 a 3 minutos, 24/7, luego queda pendiente
+const t0 = new Date(c1.slaDueAt).getTime() - 3 * 60000;
+const order = [];
+for (let i = 1; i <= 6; i++) { order.push(CASES[0].assignedKey); await processWsCases(new Date(t0 + i * 3 * 60000 + 1000), eventConfig()); }
+assert.deepStrictEqual(order, ['ev1', 'ev2', 'ev3', 'ev4', 'ev5', 'ev6']);
+assert.strictEqual(CASES[0].status, 'sin_confirmar');
+ok('cadena recorre a los 6 cada 3 minutos y queda sin_confirmar');
+
+// 5. Cualquiera de los 6 lo toma con ATIENDO tardío; LISTO lo cierra
+SENT.length = 0;
+await handleWsSupportCommand(msg('ATIENDO 1', '5215500000006'));
+assert.strictEqual(CASES[0].status, 'atendiendo'); assert.strictEqual(CASES[0].confirmedBy, 'Julio Gerner');
+await handleWsSupportCommand(msg('LISTO 1', '5215500000006'));
+assert.strictEqual(CASES[0].status, 'resuelto');
+ok('ATIENDO tardío y LISTO desde un contacto del evento');
+
+// 6. Ventana cerrada → plantilla caso_ws_ox de respaldo
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } }; WINDOW_OPEN = false;
+CHAT_REPLY = 'ok [ESCALAR|Código no funciona|Mesa de ayuda OXED|Luis Pérez Gómez|luis@ejemplo.mx|probó todos los pasos]';
+await handleMessage(msg('ya probé todo y no funciona'), 'pnid');
+assert.ok(TEMPLATES_SENT.some((t) => t.name === 'caso_ws_ox' && t.to.endsWith('5500000001')), 'plantilla de respaldo a Karen');
+ok('ventana cerrada → aviso con caso_ws_ox');
+
+// 7. GUARD: en modo evento nunca hay handoff comercial ni ruteo por zona
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } };
+DB_LEAD.state = 'México'; DB_LEAD.municipality = 'Toluca';
+const r = await executeHandoffToAdvisor({ ...DB_LEAD }, { ...DB_CONV }, { id: 'c1' }, 'prueba');
+assert.strictEqual(r.handedOff, false); assert.strictEqual(r.blockedByEvent, true);
+assert.strictEqual(TEMPLATES_SENT.length, 0); assert.ok(!DB_LEAD.assignedAdvisor && !DB_LEAD.zoneKey);
+CHAT_REPLY = 'Hola, teacher. [DERIVAR_ASESOR] ¿Algo más?';
+await handleMessage(msg('Sí, quiero hablar con un asesor'), 'pnid');
+assert.strictEqual(TEMPLATES_SENT.length, 0); assert.ok(!DB_LEAD.assignedAdvisor);
+ok('guard: docente del Edomex no genera handoff comercial (función y turno)');
+
+// 8. "Menú" y "regresar" salen del modo evento
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } };
+await handleMessage(msg('Menú'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'menu_principal'); assert.strictEqual(DB_CONV.metadata.evento.activo, false);
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } };
+await handleMessage(msg('volver al inicio'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'menu_principal');
+ok('"Menú" / "volver al inicio" sacan del modo evento');
+
+// 9. Comercial a media navegación con palabra débil NO entra; fuerte sí
+reset(); DB_CONV.flowNode = 'menu_principal'; CHAT_REPLY = 'respuesta comercial';
+await handleMessage(msg('me interesa la certificación para mi colegio'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'menu_principal');
+DB_CONV.flowNode = 'llm_freeform';
+await handleMessage(msg('no puedo entrar a la plataforma assessmentq'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'evento');
+ok('palabra débil a media navegación comercial no entra; intención fuerte sí');
+
+// 10. Guardarraíl: sin teléfonos ni nombres del equipo ni links ajenos
+const s = sanitizeEventReply('Escríbele a Karen Méndez al 55 0000 0001 o entra a https://otro.com/x', eventConfig().contacts);
+assert.ok(!/Karen|0000 0001|otro\.com/.test(s)); assert.ok(s.includes('assessmentq.com/code'));
+ok('guardarraíl: quita nombres/teléfonos del equipo y links no oficiales');
+
+console.log(`\nTODAS las verificaciones del evento pasaron ✅ (${pass})`);
+process.exit(0);

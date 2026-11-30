@@ -1,0 +1,40 @@
+/**
+ * Evento Edomex — detección de intención SIN LLM.
+ * Fuerte: entra al modo evento desde cualquier punto. Débil (palabras que
+ * también usa un prospecto comercial): solo en conversación nueva o en
+ * filtro_previo / ya_inscrito_stub.
+ */
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+
+const STRONG = [
+  /\bcodigo\b/, /assessmentq/, /welcome to oxford/, /\bteacher\b/, /\bsecti\b/, /\bspeaking\b/, /\bzoom\b/,
+  /no puedo (entrar|ingresar|acceder)/, /no me (llego|ha llegado|aparece)/, /\baudios?\b/, /\bedomex\b/,
+  /estado de mexico/, /\bdocente/, /\bmaestr[oa]s?\b.*\b(examen|certificacion|codigo)/, /evaluacion diagnostica/,
+  /\bdiagnostic[oa]\b/, /lpnp/, /licitacion/, /\bcct\b/, /reanudar/, /are you sure/,
+];
+const WEAK = [/\bexamen\b/, /certificacion/, /oxford tcc/, /\botcc\b/, /\bcenni\b/];
+
+export function isStrongEventIntent(text) {
+  const t = norm(text);
+  return STRONG.some((r) => r.test(t));
+}
+
+export function isWeakEventIntent(text) {
+  const t = norm(text);
+  return WEAK.some((r) => r.test(t));
+}
+
+/** "Menú", "regresar", "volver al inicio" (y variantes cortas) → salir del modo evento. */
+export function isEventExit(text, menuKeyword = false) {
+  if (menuKeyword) return true;
+  const t = norm(text).replace(/[^\w ]/g, '');
+  return /^(regresar|volver|volver al inicio|regresar al inicio|regresar al menu|volver al menu|ir al menu|menu principal|inicio)$/.test(t);
+}
+
+/** Opción 3 de filtro_previo (número o etiqueta). */
+export function isFiltroOption3(text) {
+  const t = norm(text);
+  return /^3[.)-]?$/.test(t) || /soy docente/.test(t);
+}
+
+export { norm };

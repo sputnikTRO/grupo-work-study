@@ -9,14 +9,22 @@ import prisma from '../../../core/database/client.js';
 import logger from '../../../utils/logger.js';
 import * as wa from '../whatsapp.js';
 import { recordAdvisorCommand } from '../../../services/advisor-command.service.js';
-import { wsConfig, supportContactByPhone } from './config.js';
+import { wsConfig, eventConfig, configFor, supportContactByPhone } from './config.js';
 import { forwardPendingAttachments, flushPendingFor, syncCase } from './cases.js';
 import { normalize } from './intent.js';
 
 /** ¿El número es de un contacto del equipo W&S (y el modo está prendido)? */
+/** Contacto (W&S o evento, con su flag prendido) para este teléfono, y los programas que atiende. */
+export function supportIdentity(phone) {
+  const progs = [wsConfig(), eventConfig()].filter((c) => c.enabled)
+    .map((c) => ({ programa: c.programa, contact: supportContactByPhone(phone, c.contacts) }))
+    .filter((x) => x.contact);
+  if (!progs.length) return null;
+  return { contact: progs[0].contact, programas: progs.map((x) => x.programa) };
+}
+
 export function isWsSupportPhone(phone) {
-  const cfg = wsConfig();
-  return cfg.enabled && Boolean(supportContactByPhone(phone, cfg.contacts));
+  return Boolean(supportIdentity(phone));
 }
 
 export function parseCommand(raw) {
@@ -38,22 +46,24 @@ function caseDetail(c) {
 }
 
 /** @returns {Promise<{reply:string, outcome:string, detail?:string}>} */
-async function run(contact, command, number, now) {
+async function run(contact, command, number, now, programas = ['ws']) {
   if (command === 'AYUDA' || command === 'OTRO') return { reply: help(contact), outcome: 'info' };
 
   if (command === 'PENDIENTES') {
     const open = await prisma.supportCase.findMany({
-      where: { status: { in: ['pendiente_aviso', 'asignado', 'sin_confirmar', 'atendiendo'] } },
+      where: { programa: { in: programas }, status: { in: ['pendiente_aviso', 'asignado', 'sin_confirmar', 'atendiendo'] } },
       orderBy: { caseNumber: 'asc' }, take: 30,
     });
     if (!open.length) return { reply: '📋 No hay casos W&S abiertos 🎉', outcome: 'info' };
     const lines = open.map((c) => `#${c.caseNumber} · ${c.fullName} · ${c.stage} · ${c.status === 'atendiendo' ? `lo atiende ${c.confirmedBy}` : c.status.replace('_', ' ')}`);
-    return { reply: `📋 Casos W&S abiertos:\n${lines.join('\n')}`, outcome: 'info' };
+    return { reply: `📋 Casos abiertos:\n${lines.join('\n')}`, outcome: 'info' };
   }
 
   if (!number) return { reply: `Indica el número del caso, por ejemplo: *${command} 12*`, outcome: 'rechazado', detail: 'sin número' };
   const c = await prisma.supportCase.findUnique({ where: { caseNumber: number } });
-  if (!c) return { reply: `No encontré el caso W&S #${number}.`, outcome: 'rechazado', detail: 'no existe' };
+  if (!c || !programas.includes(c.programa || 'ws')) return { reply: `No encontré el caso #${number}.`, outcome: 'rechazado', detail: 'no existe' };
+  // El contacto con la clave del programa del caso (ws# o ev#).
+  contact = supportContactByPhone(contact.phone, configFor(c.programa).contacts) || contact;
 
   if (command === 'ATIENDO') {
     if (c.status === 'resuelto') return { reply: `El caso #${number} ya está resuelto.`, outcome: 'rechazado', detail: 'resuelto' };
@@ -71,7 +81,7 @@ async function run(contact, command, number, now) {
     });
     if (!count) return { reply: `El caso #${number} cambió justo ahora; manda *PENDIENTES* para ver su estado.`, outcome: 'rechazado', detail: 'carrera' };
     await syncCase(c.id);
-    return { reply: `✅ El caso W&S #${number} es tuyo.\n\n${caseDetail(c)}`, outcome: 'aceptado', after: () => forwardPendingAttachments(c, contact) };
+    return { reply: `✅ El caso #${number} es tuyo.\n\n${caseDetail(c)}`, outcome: 'aceptado', after: () => forwardPendingAttachments(c, contact) };
   }
 
   if (command === 'LISTO') {
@@ -81,21 +91,21 @@ async function run(contact, command, number, now) {
       data: { status: 'resuelto', resolvedAt: now, confirmedAt: c.confirmedAt || now, confirmedBy: c.confirmedBy || contact.nombre, slaDueAt: null },
     });
     await syncCase(c.id);
-    return { reply: `🏁 Caso W&S #${number} marcado como resuelto. Gracias, ${contact.apodo}.`, outcome: 'aceptado' };
+    return { reply: `🏁 Caso #${number} marcado como resuelto. Gracias, ${contact.apodo}.`, outcome: 'aceptado' };
   }
   return { reply: help(contact), outcome: 'info' };
 }
 
 export async function handleWsSupportCommand(message, now = new Date()) {
-  const cfg = wsConfig();
-  const contact = supportContactByPhone(message.from, cfg.contacts);
-  if (!contact) return;
+  const id = supportIdentity(message.from);
+  if (!id) return;
+  const { contact, programas } = id;
   const raw = (message.text?.body || '').trim();
   const { command, number } = parseCommand(raw);
   const log = logger.child({ unit: 'oxford_education', ws: true, contact: contact.nombre, command });
   let res;
   try {
-    res = await run(contact, command, number, now);
+    res = await run(contact, command, number, now, programas);
   } catch (err) {
     log.error({ err }, 'Error en comando W&S');
     res = { reply: 'Tuve un problema con ese comando 🙏 Intenta de nuevo en un momento.', outcome: 'error', detail: err.message };

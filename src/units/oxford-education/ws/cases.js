@@ -16,7 +16,7 @@ import logger from '../../../utils/logger.js';
 import * as wa from '../whatsapp.js';
 import { recordAdvisorNotification } from '../../../services/advisor-notification.service.js';
 import { isAdvisorWindowOpen } from '../../../services/advisor-command.service.js';
-import { wsConfig } from './config.js';
+import { wsConfig, configFor } from './config.js';
 import { isWithinTeamHours, nextOpening, businessDue } from './hours.js';
 import { syncCaseToSheet } from './cases-sheet.js';
 
@@ -41,8 +41,15 @@ export function caseTemplateParams(c, attachmentsCount) {
 }
 
 export function caseTextNotice(c, attachmentsCount, contact) {
+  if (c.programa === 'evento_edomex') return eventTextNotice(c, contact);
   return `🛟 Caso W&S · OTCC #${c.caseNumber}\n\n👤 ${c.fullName}\n✉️ ${c.email}\n📚 Etapa: ${c.stage}\n📱 ${readablePhone(c.phone)}\n\n📝 ${c.description}\n\n📎 Capturas: ${attachmentsCount}\n\n`
     + `Hola ${contact.apodo}: el participante sigue con Ox para dudas generales. Responde ATIENDO ${c.caseNumber} para tomar el caso — si no confirmas pronto, se reasigna. Responde LISTO ${c.caseNumber} cuando quede resuelto.`;
+}
+
+/** Aviso del evento Edomex: incluye "Quién decide" (va en motivo). */
+export function eventTextNotice(c, contact) {
+  return `🚨 Evento Edomex · Oxford TCC — caso #${c.caseNumber}\n\n📌 ${c.stage}\n👤 ${c.fullName}\n✉️ ${c.email}\n📱 ${readablePhone(c.phone)}\n\n📝 ${c.description}\n\n⚖️ Quién decide: ${c.motivo || 'Mesa OXED'}\n\n`
+    + `Hola ${contact.apodo}: responde ATIENDO ${c.caseNumber} para tomarlo (si no confirmas en 3 minutos pasa a la siguiente persona). Responde LISTO ${c.caseNumber} cuando quede resuelto.`;
 }
 
 async function attachmentsOf(caseId) {
@@ -55,7 +62,8 @@ async function attachmentsOf(caseId) {
  * libre con la ventana abierta → no sale (queda registrado como error).
  */
 export async function notifyContact(c, contact, { kind = 'caso_ws' } = {}) {
-  const cfg = wsConfig();
+  const cfg = configFor(c.programa);
+  if (c.programa === 'evento_edomex') kind = 'caso_evento';
   const atts = await attachmentsOf(c.id).catch(() => []);
   const params = caseTemplateParams(c, atts.length);
   const first = atts.find((a) => a.data);
@@ -64,6 +72,12 @@ export async function notifyContact(c, contact, { kind = 'caso_ws' } = {}) {
     advisorPhone: contact.phone, kind, via, ...extra,
   });
   try {
+    // Evento: texto libre primero si la ventana de 24h está abierta (no hay plantilla propia aprobada aún).
+    if (cfg.preferText && await isAdvisorWindowOpen({ unit: 'oxford_education', advisorPhone: contact.phone })) {
+      const resp = await wa.sendTextMessage(contact.phone, caseTextNotice(c, atts.length, contact));
+      await rec('text', { apiResponse: resp });
+      return { via: 'text' };
+    }
     if (cfg.templateImg && first) {
       const mediaId = await wa.uploadMedia(Buffer.from(first.data), first.mimeType);
       const resp = await wa.sendTemplateWithImage(contact.phone, cfg.templateImg, cfg.templateLang, mediaId, params);
@@ -112,7 +126,7 @@ export async function forwardPendingAttachments(c, contact) {
 }
 
 /** Quién tiene el caso ahora: quien lo confirmó, o a quien se le avisó. */
-export function caseHolder(c, contacts = wsConfig().contacts) {
+export function caseHolder(c, contacts = configFor(c.programa).contacts) {
   if (c.status === 'atendiendo') return contacts.find((k) => k.nombre === c.confirmedBy || k.key === c.assignedKey) || null;
   if (c.status === 'asignado') return contacts.find((k) => k.key === c.assignedKey) || null;
   return null; // pendiente_aviso: la captura irá en el aviso; sin_confirmar/resuelto: nadie lo tiene
@@ -126,7 +140,7 @@ export function caseHolder(c, contacts = wsConfig().contacts) {
  * @returns {Promise<'enviada'|'plantilla'|'pendiente'|'sin_responsable'>}
  */
 export async function deliverNewAttachment(c, att) {
-  const cfg = wsConfig();
+  const cfg = configFor(c.programa);
   const contact = caseHolder(c, cfg.contacts);
   if (!contact) return 'sin_responsable';
   if (await isAdvisorWindowOpen({ unit: 'oxford_education', advisorPhone: contact.phone })) {
@@ -173,13 +187,14 @@ function closeLastAttempt(attempts, result, at) {
 async function sync(caseId) {
   const c = await prisma.supportCase.findUnique({ where: { id: caseId } }).catch(() => null);
   if (!c) return;
+  if (c.programa === 'evento_edomex') return; // PII de docentes: nada al Sheet
   const n = await prisma.caseAttachment.count({ where: { caseId } }).catch(() => 0);
   await syncCaseToSheet(c, n);
 }
 
 /** Asigna y avisa YA a `contact` (dentro de horario). */
 async function assignNow(c, contact, now, expectedStatus, extraWhere = {}) {
-  const cfg = wsConfig();
+  const cfg = configFor(c.programa);
   const data = {
     status: 'asignado', assignedKey: contact.key, assignedName: contact.nombre,
     notifiedAt: now, notifyAt: null, slaDueAt: businessDue(now, cfg.slaMinutes, cfg.slaHours),
@@ -197,12 +212,13 @@ async function assignNow(c, contact, now, expectedStatus, extraWhere = {}) {
  * Crea el caso con los datos completos y lo despacha. Liga las capturas que
  * llegaron durante la conversación.
  */
-export async function createCase({ conv, contact, phone, draft, motivo = null, now = new Date() }) {
-  const cfg = wsConfig();
+export async function createCase({ conv, contact, phone, draft, motivo = null, now = new Date(), programa = 'ws' }) {
+  const cfg = configFor(programa);
   const first = cfg.contacts[0];
   const within = isWithinTeamHours(now, cfg.slaHours);
   const created = await prisma.supportCase.create({
     data: {
+      programa, ...(programa === 'evento_edomex' ? { tema: 'evento' } : {}),
       conversationId: conv.id, contactId: contact.id, phone: String(phone).replace('+', ''),
       fullName: draft.fullName, email: draft.email, stage: draft.stage, description: draft.description, motivo,
       status: 'pendiente_aviso', assignedKey: first?.key || null, assignedName: first?.nombre || null,
@@ -226,19 +242,19 @@ export async function createCase({ conv, contact, phone, draft, motivo = null, n
  *   1. pendiente_aviso con notifyAt vencido → aviso al contacto asignado.
  *   2. asignado con slaDueAt vencido → siguiente contacto; si no hay, sin_confirmar.
  */
-export async function processWsCases(now = new Date()) {
-  const cfg = wsConfig();
+export async function processWsCases(now = new Date(), cfg = wsConfig()) {
   if (!cfg.enabled) return { notified: 0, reassigned: 0, unconfirmed: 0 };
+  const programa = cfg.programa || 'ws';
   const out = { notified: 0, reassigned: 0, unconfirmed: 0 };
 
-  const due = await prisma.supportCase.findMany({ where: { status: 'pendiente_aviso', notifyAt: { lte: now } }, orderBy: { notifyAt: 'asc' }, take: 50 });
+  const due = await prisma.supportCase.findMany({ where: { programa, status: 'pendiente_aviso', notifyAt: { lte: now } }, orderBy: { notifyAt: 'asc' }, take: 50 });
   for (const c of due) {
     if (!isWithinTeamHours(now, cfg.slaHours)) continue;
     const contact = cfg.contacts.find((k) => k.key === c.assignedKey) || cfg.contacts[0];
     if (contact && await assignNow(c, contact, now, 'pendiente_aviso')) out.notified++;
   }
 
-  const expired = await prisma.supportCase.findMany({ where: { status: 'asignado', slaDueAt: { lte: now } }, orderBy: { slaDueAt: 'asc' }, take: 50 });
+  const expired = await prisma.supportCase.findMany({ where: { programa, status: 'asignado', slaDueAt: { lte: now } }, orderBy: { slaDueAt: 'asc' }, take: 50 });
   for (const c of expired) {
     const next = cfg.contacts.find((k) => !(c.triedKeys || []).includes(k.key));
     if (next) {
