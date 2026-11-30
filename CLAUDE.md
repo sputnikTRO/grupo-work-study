@@ -478,6 +478,11 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   abierta; si no, plantilla `caso_ws_ox` de respaldo (`OXED_EVENT_TEMPLATE`). ATIENDO/LISTO/PENDIENTES
   funcionan para los 6 contactos.
 
+- **Hoja de casos** (`evento/cases-sheet.js`): espejo de los casos escalados en "Casos Evento OTCC Edomex"
+  (`OXED_EVENT_CASES_SHEET_ID`). Upsert por número de caso cada 60 s, columnas por nombre de encabezado,
+  fechas CDMX `2026-11-30 17:05`, teléfono solo últimos 4. Nunca códigos ni la lista. La fuente de
+  verdad es la DB; si Sheets falla, el bot sigue y queda en el log. Al arrancar verifica acceso y encabezados.
+
 **Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
 de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".
 

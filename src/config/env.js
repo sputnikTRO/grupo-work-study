@@ -132,6 +132,9 @@ export const env = {
   OXED_EVENT_SLA_HOURS: optionalEnv('OXED_EVENT_SLA_HOURS', '24/7'),
   // Respaldo con la ventana de 24h cerrada: plantilla UTILITY ya aprobada.
   OXED_EVENT_TEMPLATE: optionalEnv('OXED_EVENT_TEMPLATE', 'caso_ws_ox'),
+  // Hoja espejo de casos escalados del evento (solo casos; nunca códigos ni la lista).
+  OXED_EVENT_CASES_SHEET_ID: optionalEnv('OXED_EVENT_CASES_SHEET_ID', ''),
+  OXED_EVENT_CASES_TAB: optionalEnv('OXED_EVENT_CASES_TAB', ''),
   // Cómo se avisa de un lead nuevo: 'chain' (default) = a una asesora y, si no
   // confirma, a la siguiente; 'team' = a todo el equipo de la zona a la vez y lo
   // toma la primera que responda ATIENDO. Se puede cambiar sin desplegar.
