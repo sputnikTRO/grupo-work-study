@@ -295,5 +295,18 @@ const s = sanitizeEventReply('Escríbele a Karen Méndez al 55 0000 0001 o entra
 assert.ok(!/Karen|0000 0001|otro\.com/.test(s)); assert.ok(s.includes('assessmentq.com/code'));
 ok('guardarraíl: quita nombres/teléfonos del equipo y links no oficiales');
 
+// 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
+const { env: ENV } = await import('../src/config/env.js');
+ENV.OXED_EVENT_ENABLED = false;
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } };
+await handleMessage(msg('Hola, sigo con mi duda'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'filtro_previo', 'entra al flujo normal como conversación nueva');
+assert.ok(SENT[0].text.includes('Gracias por escribir a Oxford Education'), 'bienvenida normal');
+assert.ok(!SENT[1].text.includes('3.- Soy docente'), 'sin opción 3 con el flag apagado');
+assert.strictEqual(DB_CONV.metadata.evento.activo, false);
+const r2 = await executeHandoffToAdvisor({ ...DB_LEAD, state: 'Jalisco', municipality: 'Guadalajara' }, { ...DB_CONV, metadata: { evento: { activo: true } } }, { id: 'c1' }, 'prueba');
+assert.notStrictEqual(r2.blockedByEvent, true, 'con el flag apagado el guard no aplica');
+ok('flag apagado: la conversación del evento sale limpia (bienvenida + filtro sin opción 3) y el guard no aplica');
+
 console.log(`\nTODAS las verificaciones del evento pasaron ✅ (${pass})`);
 process.exit(0);

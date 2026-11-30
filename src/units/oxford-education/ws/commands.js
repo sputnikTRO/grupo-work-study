@@ -56,12 +56,12 @@ async function run(contact, command, number, now, programas = ['ws']) {
     });
     if (!open.length) return { reply: '📋 No hay casos W&S abiertos 🎉', outcome: 'info' };
     const lines = open.map((c) => `#${c.caseNumber} · ${c.fullName} · ${c.stage} · ${c.status === 'atendiendo' ? `lo atiende ${c.confirmedBy}` : c.status.replace('_', ' ')}`);
-    return { reply: `📋 Casos abiertos:\n${lines.join('\n')}`, outcome: 'info' };
+    return { reply: `📋 Casos W&S abiertos:\n${lines.join('\n')}`, outcome: 'info' };
   }
 
   if (!number) return { reply: `Indica el número del caso, por ejemplo: *${command} 12*`, outcome: 'rechazado', detail: 'sin número' };
   const c = await prisma.supportCase.findUnique({ where: { caseNumber: number } });
-  if (!c || !programas.includes(c.programa || 'ws')) return { reply: `No encontré el caso #${number}.`, outcome: 'rechazado', detail: 'no existe' };
+  if (!c || !programas.includes(c.programa || 'ws')) return { reply: `No encontré el caso W&S #${number}.`, outcome: 'rechazado', detail: 'no existe' };
   // El contacto con la clave del programa del caso (ws# o ev#).
   contact = supportContactByPhone(contact.phone, configFor(c.programa).contacts) || contact;
 
@@ -81,7 +81,7 @@ async function run(contact, command, number, now, programas = ['ws']) {
     });
     if (!count) return { reply: `El caso #${number} cambió justo ahora; manda *PENDIENTES* para ver su estado.`, outcome: 'rechazado', detail: 'carrera' };
     await syncCase(c.id);
-    return { reply: `✅ El caso #${number} es tuyo.\n\n${caseDetail(c)}`, outcome: 'aceptado', after: () => forwardPendingAttachments(c, contact) };
+    return { reply: `✅ El caso W&S #${number} es tuyo.\n\n${caseDetail(c)}`, outcome: 'aceptado', after: () => forwardPendingAttachments(c, contact) };
   }
 
   if (command === 'LISTO') {
@@ -91,7 +91,7 @@ async function run(contact, command, number, now, programas = ['ws']) {
       data: { status: 'resuelto', resolvedAt: now, confirmedAt: c.confirmedAt || now, confirmedBy: c.confirmedBy || contact.nombre, slaDueAt: null },
     });
     await syncCase(c.id);
-    return { reply: `🏁 Caso #${number} marcado como resuelto. Gracias, ${contact.apodo}.`, outcome: 'aceptado' };
+    return { reply: `🏁 Caso W&S #${number} marcado como resuelto. Gracias, ${contact.apodo}.`, outcome: 'aceptado' };
   }
   return { reply: help(contact), outcome: 'info' };
 }
