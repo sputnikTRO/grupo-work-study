@@ -385,6 +385,27 @@ await handleMessage(msg('oiga y lo de mi acceso?'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('nombre completo') && DB_CONV.metadata.evento.paso === 'codigo');
 ok('[PEDIR_CODIGO] del LLM → pide nombre y correo (sin LLM para el código)');
 
+// 18. Una pregunta mientras espera nombre y correo NO se toma como nombre
+enEvento(); DB_CONV.metadata = { evento: { activo: true, paso: 'codigo' } }; CHAT_REPLY = 'Hola, teacher. Evalúa Reading, Writing, Listening, Speaking y Use of English. ¿Te ayudo con algo más?';
+await handleMessage(msg('Que va evaluar el examen?'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('Reading'), 'contesta la pregunta: ' + SENT.at(-1).text);
+assert.ok(!DB_CONV.metadata.evento.nombre && !DB_CONV.metadata.evento.paso, 'no guarda la pregunta como nombre');
+ok('pregunta mientras espera datos → la contesta el LLM, no se guarda como nombre');
+
+// 19. [PEDIR_CODIGO] para una pregunta que no es de código → se reintenta y contesta
+enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]'; ON_CHAT = () => { CHAT_REPLY = LLM.filter((c) => c.kind === 'chat').length >= 2 ? 'Hola, teacher. Evalúa Reading, Writing, Listening, Speaking y Use of English.' : '[PEDIR_CODIGO]'; };
+await handleMessage(msg('Que va evaluar el examen?'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('Reading') && !SENT.some((m) => m.text.includes('Welcome to Oxford TCC')), 'contesta la pregunta');
+assert.strictEqual(LLM.filter((c) => c.kind === 'chat').length, 2);
+ON_CHAT = null;
+ok('[PEDIR_CODIGO] fuera de lugar → se reintenta y contesta la pregunta');
+
+// 20. Nombre solo (sin correo) sí se guarda
+enEvento(); DB_CONV.metadata = { evento: { activo: true, paso: 'codigo' } };
+await handleMessage(msg('Rafael Troncoso'), 'pnid');
+assert.strictEqual(DB_CONV.metadata.evento.nombre, 'RAFAEL TRONCOSO'); assert.ok(SENT.at(-1).text.includes('correo'));
+ok('nombre sin correo → lo guarda y pide el correo');
+
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
 ENV.OXED_EVENT_ENABLED = false;
