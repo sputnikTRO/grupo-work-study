@@ -553,3 +553,40 @@ model PanelAccessLog {
   @@index([userId, createdAt])
   @@map("panel_access_log")
 }
+
+// ── Evento Edomex (temporal; se purga con scripts/purge-event-list.mjs) ──
+model EventParticipant {
+  id        String   @id @default(uuid())
+  fullName  String   @map("full_name")
+  nameNorm  String   @map("name_norm")
+  email     String
+  emailNorm String   @map("email_norm")
+  exam      String   @default("")
+  code      String
+  cct       String?
+  municipio String?
+  loadedAt  DateTime @default(now()) @map("loaded_at")
+
+  @@index([emailNorm])
+  @@index([nameNorm])
+  @@map("event_participants")
+}
+
+// Bitácora de consultas de código: quién, cuándo, qué fila. NUNCA el código.
+model EventCodeRequest {
+  id             String   @id @default(uuid())
+  phone          String
+  conversationId String?  @map("conversation_id")
+  fullName       String   @map("full_name")
+  email          String
+  // entregado | fallido | pendiente_lista | multiple_examen | limite
+  outcome        String
+  participantId  String?  @map("participant_id")
+  exam           String?
+  detail         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([phone, createdAt])
+  @@index([outcome])
+  @@map("event_code_requests")
+}

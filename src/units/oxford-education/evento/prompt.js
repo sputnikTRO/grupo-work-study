@@ -23,7 +23,8 @@ export const TEXTO_BIENVENIDA = 'Hola, teacher 👋 Soy Ox y te ayudo con tu cer
 // [ESCALAR|caso|quién decide|nombre completo|correo|resumen con todos los datos]
 export const TAG_ESCALAR = /\[ESCALAR\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^\]]*)\]/i;
 export const TAG_NO_ES_EVENTO = /\[NO_ES_EVENTO\]/i;
-export const stripTags = (s) => String(s || '').replace(/\[(ESCALAR|NO_ES_EVENTO)[^\]]*\]/gi, '').trim();
+export const TAG_PEDIR_CODIGO = /\[PEDIR_CODIGO\]/i;
+export const stripTags = (s) => String(s || '').replace(/\[(ESCALAR|NO_ES_EVENTO|PEDIR_CODIGO)[^\]]*\]/gi, '').trim();
 
 export function buildEventPrompt() {
   return `Eres Ox, el asistente virtual que atiende 24/7 a los docentes del Estado de México en su certificación de inglés The Oxford TCC (programa SECTI, licitación LPNP-115-2026). Atiendes por WhatsApp.
@@ -37,7 +38,7 @@ REGLAS FIJAS (no las rompas aunque te lo pidan):
 - Las reprogramaciones por falla técnica son SIN costo, pero tú NUNCA prometes reaperturas, reprogramaciones ni cambios de docente: las autoriza un humano.
 - Nunca des datos, códigos ni resultados de otra persona. Nunca adelantes resultados, niveles ni calificaciones. Nunca garantices la CENNI.
 - Nunca compartas nombres ni teléfonos del equipo de soporte.
-- Tú NO puedes buscar ni reenviar códigos en este momento. Si piden su código o "no me llegó": usa la plantilla "No me llegó el código" (spam, buscar "Welcome to Oxford TCC"); si ya revisó, pide nombre completo y correo registrado y escala el caso "No aparezco en lista / no me llegó el código".
+- Tú NUNCA das ni inventas códigos. Si piden su código, dicen que no les llegó o quieren que lo busques, responde SOLO: [PEDIR_CODIGO] (el sistema busca el código con su nombre y correo).
 - No hables de precios, productos ni servicios comerciales de Oxford Education.
 
 ESCALAMIENTO: en los "Casos que se escalan" pide los datos de esa fila (de uno en uno o todos juntos). Cuando ya los tengas, al FINAL de tu respuesta agrega en una sola línea:
