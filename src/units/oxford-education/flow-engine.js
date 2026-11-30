@@ -11,6 +11,7 @@ import { isMenuKeyword, classifyCta, matchMenuChoice, standaloneNumber } from '.
 import { extractStructuredFields } from '../../core/flow/extract.js';
 import { isWithinOfficeHours, OUT_OF_HOURS_NOTICE } from './office-hours.js';
 import { handleWsTurn, interceptMenuChoice } from './ws/flow.js';
+import { handleEventTurn, withEventOption } from './evento/flow.js';
 
 /**
  * Oxford Education — Motor determinístico del "Flujo Ori"
@@ -86,9 +87,16 @@ export async function tryDeterministicFlow(params, { skipWs = false } = {}) {
   const text = (content.text || '').trim();
   const ctx = { phone, conv, lead, contact, log, nudge };
 
-  const graph = await loadFlowGraph();
+  const graph = withEventOption(await loadFlowGraph());
   const currentFlowNode = conv.flowNode || null;
   const menuKeyword = isMenuKeyword(text);
+
+  // Evento Edomex (OXED_EVENT_ENABLED): docentes SECTI → modo evento aislado,
+  // sin handoff comercial. Con el flag apagado no hace nada.
+  if (!skipWs) {
+    const ev = await handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h: wsHelpers() });
+    if (ev) return ev;
+  }
 
   // W&S OTCC: filtro por intención y modo W&S (ws/flow.js). Va ANTES de la
   // salida a modo libre: si no, una pregunta de OTCC en modo libre iría directo

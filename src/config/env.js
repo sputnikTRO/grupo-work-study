@@ -121,6 +121,17 @@ export const env = {
   OXED_WS_TEMPLATE: optionalEnv('OXED_WS_TEMPLATE', ''),
   OXED_WS_TEMPLATE_IMG: optionalEnv('OXED_WS_TEMPLATE_IMG', ''),
   OXED_WS_TEMPLATE_LANG: optionalEnv('OXED_WS_TEMPLATE_LANG', 'es_MX'),
+
+  // ── Evento Edomex (docentes SECTI que presentan Oxford TCC) ──
+  // Apagado = cero cambios. Ver src/units/oxford-education/evento/.
+  OXED_EVENT_ENABLED: optionalEnv('OXED_EVENT_ENABLED', 'false') === 'true',
+  // Cadena de escalamiento EN ORDEN: "Nombre|teléfono; Nombre|teléfono". Solo en Railway.
+  OXED_EVENT_CONTACTS: optionalEnv('OXED_EVENT_CONTACTS', ''),
+  OXED_EVENT_SLA_MINUTES: parseInt(optionalEnv('OXED_EVENT_SLA_MINUTES', '3'), 10),
+  // 24/7 por default (sin horario).
+  OXED_EVENT_SLA_HOURS: optionalEnv('OXED_EVENT_SLA_HOURS', '24/7'),
+  // Respaldo con la ventana de 24h cerrada: plantilla UTILITY ya aprobada.
+  OXED_EVENT_TEMPLATE: optionalEnv('OXED_EVENT_TEMPLATE', 'caso_ws_ox'),
   // Cómo se avisa de un lead nuevo: 'chain' (default) = a una asesora y, si no
   // confirma, a la siguiente; 'team' = a todo el equipo de la zona a la vez y lo
   // toma la primera que responda ATIENDO. Se puede cambiar sin desplegar.

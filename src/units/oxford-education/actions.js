@@ -1,4 +1,5 @@
 import logger from '../../utils/logger.js';
+import { isEventConversation } from './evento/flow.js';
 import prisma from '../../core/database/client.js';
 import { env } from '../../config/env.js';
 import * as oxfordLeadService from './lead.service.js';
@@ -278,6 +279,13 @@ async function pickCdmxZona() {
  */
 export async function executeHandoffToAdvisor(lead, conv, contact, reason) {
   const log = logger.child({ unit: 'oxford_education', leadId: lead.id, fn: 'oxford.handoff' });
+
+  // Guard Evento Edomex: una conversación en modo evento NUNCA deriva a las
+  // asesoras comerciales ni pasa por el ruteo por zona.
+  if (isEventConversation(conv)) {
+    log.warn({ flowNode: conv?.flowNode }, 'Guard evento: handoff comercial BLOQUEADO (conversación en modo evento)');
+    return { handedOff: false, blockedByEvent: true };
+  }
 
   // Guard anti-redisparo: si el lead YA tiene asesor asignado, no re-derivamos,
   // no re-notificamos ni creamos otro ticket. Ori responde dentro de sus
