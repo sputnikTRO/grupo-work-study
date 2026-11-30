@@ -34,6 +34,26 @@ const pick = (desc, label) => {
   return m ? m[1].trim() : '';
 };
 
+const hhmm = (d) => (d ? cdmx(d).slice(11) : '');
+const corto = (nombre) => { const t = String(nombre || '').trim().split(/\s+/); return t.length > 1 ? t.slice(0, -1).join(' ') : t[0] || '?'; };
+const MARCA = { confirmo: '✓', no_confirmo: '✗', otro_confirmo: '✗', esperando: '⏳', cerrado_prueba: '(prueba)' };
+
+/**
+ * "2 · Karen 17:04 ✗ → María José 17:07 ✗ → Jorge 17:10 ✓": número de
+ * reasignaciones y recorrido de la cadena (para monitorear a quién se avisó y
+ * quién no respondió). Si lo tomó alguien fuera de la cadena (ATIENDO tardío),
+ * se agrega "→ ATIENDO Julio 17:20".
+ */
+export function chainSummary(c) {
+  const attempts = Array.isArray(c.attempts) ? c.attempts : [];
+  const n = Math.max(0, attempts.length - 1);
+  if (!attempts.length) return String(n);
+  const pasos = attempts.map((a) => `${corto(a.nombre)} ${hhmm(a.assignedAt)} ${MARCA[a.result] || ''}`.trim());
+  const tomoEnCadena = attempts.some((a) => a.result === 'confirmo');
+  if (c.confirmedBy && c.confirmedAt && !tomoEnCadena && !/^PRUEBA/.test(c.confirmedBy)) pasos.push(`ATIENDO ${corto(c.confirmedBy)} ${hhmm(c.confirmedAt)}`);
+  return `${n} · ${pasos.join(' → ')}`;
+}
+
 /** Caso → { encabezado: valor }. */
 export function caseToRecord(c, attachments = 0) {
   const attempts = Array.isArray(c.attempts) ? c.attempts : [];
@@ -56,7 +76,7 @@ export function caseToRecord(c, attachments = 0) {
     Estado: txt(STATUS_LABEL[c.status] || c.status),
     'Hora ATIENDO': txt(cdmx(c.confirmedAt)),
     'Hora LISTO': txt(cdmx(c.resolvedAt)),
-    Reasignaciones: String(Math.max(0, attempts.length - 1)),
+    Reasignaciones: txt(chainSummary(c)),
     'Última actualización': txt(cdmx(c.updatedAt || new Date())),
   };
 }
