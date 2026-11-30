@@ -41,11 +41,11 @@ assert.strictEqual(row['Quién decide'], "'Coordinación SECTI"); assert.strictE
 assert.ok(!SHEET.flat().some((v) => /5215512345678|5512345678/.test(String(v))), 'sin teléfono completo');
 ok('solo casos del evento (no W&S), columnas por nombre, teléfono con últimos 4');
 
-CASES = [caso(3, { status: 'atendiendo', confirmedBy: 'Jorge Gil', confirmedAt: new Date('2026-11-30T23:07:00Z'), attempts: [{}, {}], updatedAt: new Date('2026-11-30T23:07:00Z') }), caso(5, { updatedAt: new Date('2026-11-30T23:07:00Z') })];
+CASES = [caso(3, { status: 'atendiendo', confirmedBy: 'Jorge Gil', confirmedAt: new Date('2026-11-30T23:07:00Z'), attempts: [{ nombre: 'Karen Méndez', assignedAt: '2026-11-30T23:04:00Z', result: 'no_confirmo' }, { nombre: 'Jorge Gil', assignedAt: '2026-11-30T23:06:00Z', result: 'confirmo' }], updatedAt: new Date('2026-11-30T23:07:00Z') }), caso(5, { updatedAt: new Date('2026-11-30T23:07:00Z') })];
 r = await m.syncEventCases(new Date('2026-11-30T23:08:00Z'));
 assert.strictEqual(r.updated, 1); assert.strictEqual(r.appended, 1); assert.strictEqual(SHEET.length, 3);
 const r3 = Object.fromEntries(HEADERS.map((h, i) => [h, SHEET[1][i]]));
-assert.strictEqual(r3.Estado, "'Atendiendo"); assert.strictEqual(r3['Hora ATIENDO'], "'2026-11-30 17:07"); assert.strictEqual(r3.Reasignaciones, '1'); assert.strictEqual(r3['Asesor/a asignado/a'], "'Jorge Gil");
+assert.strictEqual(r3.Estado, "'Atendiendo"); assert.strictEqual(r3['Hora ATIENDO'], "'2026-11-30 17:07"); assert.strictEqual(r3.Reasignaciones, "'1 · Karen 17:04 ✗ → Jorge 17:06 ✓", r3.Reasignaciones); assert.strictEqual(r3['Asesor/a asignado/a'], "'Jorge Gil");
 ok('upsert por número de caso: actualiza la fila existente y agrega la nueva');
 
 CASES = [caso(6, { updatedAt: new Date('2026-11-30T23:09:00Z') })]; FAIL = 99;
@@ -63,6 +63,17 @@ m._resetForTests(); SHEET = [HEADERS.filter((h) => h !== 'Municipio')];
 const bad = await m.checkEventCasesSheet();
 assert.deepStrictEqual(bad.missing, ['Municipio']); assert.ok(LOGS.some(([l, msg]) => l === 'error' && /encabezados/.test(String(msg))));
 ok('encabezados distintos → alerta en el log sin detener el bot');
+
+// Recorrido: sin confirmar, ATIENDO tardío fuera de la cadena y caso de prueba
+assert.strictEqual(m.chainSummary({ attempts: [
+  { nombre: 'Karen Méndez', assignedAt: '2026-11-30T23:04:00Z', result: 'no_confirmo' },
+  { nombre: 'María José Rendón', assignedAt: '2026-11-30T23:07:00Z', result: 'no_confirmo' },
+  { nombre: 'Jorge Gil', assignedAt: '2026-11-30T23:10:00Z', result: 'esperando' }] }), '2 · Karen 17:04 ✗ → María José 17:07 ✗ → Jorge 17:10 ⏳');
+assert.strictEqual(m.chainSummary({ confirmedBy: 'Julio Gerner', confirmedAt: '2026-11-30T23:30:00Z', attempts: [
+  { nombre: 'Karen Méndez', assignedAt: '2026-11-30T23:04:00Z', result: 'no_confirmo' },
+  { nombre: 'Julio Gerner', assignedAt: '2026-11-30T23:19:00Z', result: 'no_confirmo' }] }), '1 · Karen 17:04 ✗ → Julio 17:19 ✗ → ATIENDO Julio 17:30');
+assert.strictEqual(m.chainSummary({ attempts: [] }), '0');
+ok('Reasignaciones con recorrido: a quién se avisó, a qué hora y quién respondió');
 
 console.log(`\nTODAS las verificaciones de la hoja pasaron ✅ (${pass})`);
 process.exit(0);
