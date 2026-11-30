@@ -37,6 +37,12 @@ function readablePhone(p) {
 
 export function caseTemplateParams(c, attachmentsCount) {
   const capt = attachmentsCount === 0 ? 'ninguna' : attachmentsCount === 1 ? '1' : `${attachmentsCount} (te llegan las demás al responder ATIENDO)`;
+  // Evento Edomex con la plantilla W&S de respaldo: la descripción avisa que es
+  // del evento y lleva "Quién decide"; el plazo real es de 3 minutos.
+  if (c.programa === 'evento_edomex') {
+    const desc = `[EVENTO EDOMEX, responde en 3 min] ${c.description} · Quién decide: ${c.motivo || 'Mesa de ayuda OXED'}`;
+    return [c.caseNumber, c.fullName, c.email, c.stage, readablePhone(c.phone), desc, capt].map((v) => templateParam(v));
+  }
   return [c.caseNumber, c.fullName, c.email, c.stage, readablePhone(c.phone), c.description, capt].map((v) => templateParam(v));
 }
 
