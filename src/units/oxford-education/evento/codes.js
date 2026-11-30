@@ -54,6 +54,8 @@ export function parseNameEmail(text) {
 /** ¿Pide su código? (sin LLM) */
 export function wantsCode(text) {
   const t = normName(text).toLowerCase();
+  // El "código de salida" de SEB (pantalla roja) no es el código de examen.
+  if (/salida|\bseb\b|pantalla roja|safe exam|desbloque/.test(t)) return false;
   return /\bcodigo\b/.test(t) && /(no me llego|no me ha llegado|perdi|reenv|cual es|dame|necesito|no tengo|olvide|no encuentro|recuper|pasame|mandame|enviame|envien|mi codigo|buscar|consult)/.test(t);
 }
 

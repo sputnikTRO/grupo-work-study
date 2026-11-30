@@ -226,7 +226,7 @@ await handleMessage(msg('Buenas tardes, los audios del examen no cargan'), 'pnid
 assert.strictEqual(DB_CONV.flowNode, 'evento');
 assert.ok(!SENT.some((m) => m.text.includes('Gracias por escribir a Oxford Education')), 'sin bienvenida comercial');
 assert.ok(lastChat().systemPrompt.includes('BASE DE CONOCIMIENTO') && lastChat().systemPrompt.includes('assessmentq.com/code'), 'prompt aislado del evento');
-assert.ok(!lastChat().systemPrompt.includes('FAQ') && !/Alphable|English Life/.test(lastChat().systemPrompt), 'sin FAQ ni catálogo comercial');
+assert.ok(!lastChat().systemPrompt.includes('FAQ Oxford') && !lastChat().systemPrompt.includes('INFORMACIÓN DE PRODUCTOS') && !/Alphable|English Life/.test(lastChat().systemPrompt), 'sin FAQ ni catálogo comercial');
 assert.ok(!lastChat().systemPrompt.includes('Tutorial College') && !lastChat().systemPrompt.includes('reconocido por la SEP'), 'sin la fila roja');
 assert.ok(DB_CONV.metadata?.evento?.activo);
 ok('intención fuerte → modo evento directo con prompt aislado (sin FAQ comercial ni fila roja)');
@@ -420,6 +420,15 @@ await handleMessage(msg('Karen Stephany Miranda Ponce mpk.prueba@ejemplo.mx'), '
 assert.strictEqual(LLM.filter((c) => c.kind === 'chat').length, 0, 'no pasa por el LLM');
 assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.strictEqual(REQS.at(-1).fullName, 'KAREN STEPHANY MIRANDA PONCE');
 ok('nombre + correo tras una petición del LLM → consulta determinística (sin "déjame buscarte")');
+
+// 23. SEB: "código de salida" no dispara la consulta de código; el link de instalación de SEB no se reemplaza
+enEvento(); CHAT_REPLY = 'Hola, teacher. El código de salida es el que viene en las indicaciones. Instálalo desde https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA';
+await handleMessage(msg('¿Cuál es el código de salida de la pantalla roja de SEB?'), 'pnid');
+assert.ok(!SENT.at(-1).text.includes('nombre completo'), 'no pide nombre y correo');
+assert.ok(SENT.at(-1).text.includes('mega.nz/folder/zDYQxayZ'), 'conserva el link de SEB');
+assert.ok(lastChat().systemPrompt.includes('Safe Exam Browser') && lastChat().systemPrompt.includes('horario asignado para tu cita'), 'base con SEB y Speaking nuevo');
+assert.ok(!lastChat().systemPrompt.includes('No se usa navegador'), 'sin la línea vieja de que no se usa SEB');
+ok('SEB: código de salida no es consulta de código, link de instalación permitido, base actualizada');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
