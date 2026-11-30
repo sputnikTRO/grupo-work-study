@@ -11,7 +11,7 @@ import { isMenuKeyword, classifyCta, matchMenuChoice, standaloneNumber } from '.
 import { extractStructuredFields } from '../../core/flow/extract.js';
 import { isWithinOfficeHours, OUT_OF_HOURS_NOTICE } from './office-hours.js';
 import { handleWsTurn, interceptMenuChoice } from './ws/flow.js';
-import { handleEventTurn, withEventOption } from './evento/flow.js';
+import { handleEventTurn, withEventOption, isEventEnabled } from './evento/flow.js';
 
 /**
  * Oxford Education — Motor determinístico del "Flujo Ori"
@@ -426,7 +426,8 @@ async function handleCtaLeaf(graph, node, verdict, ctx) {
       ? `Ese detalle lo puedes ver directamente con ${ctx.lead.assignedAdvisor}, tu asesor/a asignada 😊 ¿Te ayudo con algo más mientras tanto?`
       : 'Con gusto te ayudo. ¿Sobre qué programa te gustaría saber más? 😊';
     await sendNodeText(msg, ctx);
-  } else if (!isWithinOfficeHours()) {
+  } else if (!isWithinOfficeHours() && !isEventEnabled()) {
+    // (Con el evento Edomex prendido no se menciona horario; la asesora se avisa igual.)
     // El mensaje tibio de conexión ya lo mandó executeHandoffToAdvisor; esto es
     // un mensaje APARTE — no se toca su texto (handoff tibio intacto).
     await sendNodeText(`Una nota: ${OUT_OF_HOURS_NOTICE}.`, ctx);
