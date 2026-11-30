@@ -15,7 +15,7 @@ import { sendTextMessage } from '../whatsapp.js';
 import { chat } from '../../../core/ai/claude.js';
 import { renameLegacyPersona } from '../../../core/ai/persona-name.js';
 import { isStrongEventIntent, isWeakEventIntent, isEventExit, isFiltroOption3 } from './intent.js';
-import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, TAG_PEDIR_CODIGO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK } from './prompt.js';
+import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, TAG_PEDIR_CODIGO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK, SEB_LINK } from './prompt.js';
 import { createCase } from '../ws/cases.js';
 import { eventConfig } from '../ws/config.js';
 import * as codes from './codes.js';
@@ -76,7 +76,7 @@ export function sanitizeEventReply(text, contacts = []) {
   }
   // WhatsApp usa *negritas* con un asterisco; **x** se vería con asteriscos.
   out = out.replace(/\*\*([^*]+)\*\*/g, '*$1*');
-  out = out.replace(/https?:\/\/[^\s)]+/g, (u) => (u.startsWith(EVENT_LINK.replace('/code', '')) ? u : EVENT_LINK));
+  out = out.replace(/https?:\/\/[^\s)*]+/g, (u) => (u.startsWith(EVENT_LINK.replace('/code', '')) || u === SEB_LINK ? u : EVENT_LINK));
   return out;
 }
 
@@ -246,7 +246,7 @@ async function codeTurn(ctx, text) {
   return { handled: true, evento: true };
 }
 
-const mentionsCode = (t) => /(codig|acceso|clave|no me lleg|correo|entrar|ingresar|welcome)/.test(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+const mentionsCode = (t) => { const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return !/salida|\bseb\b|pantalla roja/.test(n) && /(codig|acceso|clave|no me lleg|correo|entrar|ingresar|welcome)/.test(n); };
 
 async function eventTurn(ctx, text, h) {
   const { conv, contact, phone, log } = ctx;

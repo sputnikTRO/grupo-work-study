@@ -41,7 +41,7 @@ Las tres fases
         aproximadamente 2 horas.
 
     3. Speaking, por videollamada de Zoom con un evaluador certificado, individual o en pareja. Dura
-        aproximadamente 10 minutos y se agenda por correo.
+        aproximadamente 10 minutos. El horario se asigna y llega por correo junto con el enlace de Zoom.
 
 Calendario
 
@@ -116,15 +116,15 @@ Equipo y requisitos
 
   Tableta                                              Sí. Si falla la grabación, cambia a una computadora.
 
-  Chromebook                                           Funciona para leer y escuchar; se han reportado
-                                                       fallas al grabar audio. Mejor usa otro equipo.
+  Chromebook                                           No. Safe Exam Browser (SEB) no funciona en Chromebook;
+                                                       usa una computadora con sistema operativo compatible.
 
   Celular                                              No se recomienda.
 
 
 
-Usa audífonos, internet estable (de preferencia por cable) y un lugar tranquilo. No se usa navegador
-seguro (Safe Exam Browser); basta con Google Chrome.
+Usa audífonos, internet estable (de preferencia por cable) y un lugar tranquilo. Cuando el proceso lo
+requiere, se usa el navegador seguro Safe Exam Browser (SEB): ver la sección "Safe Exam Browser (SEB)".
 
 Preguntas frecuentes
 
@@ -165,12 +165,11 @@ Preguntas frecuentes
    • ¿Qué hago al terminar? Solo cierra la ventana o da "Sign out".
 
 Speaking por videollamada
-El Speaking es una videollamada de Zoom de cerca de 10 minutos con un evaluador certificado; unas
-horas antes te llega un correo para programarlo, así que mantente atento a tu bandeja.
+El Speaking es una videollamada de Zoom de cerca de 10 minutos con un evaluador certificado.
 
-   • ¿Cómo me entero de mi cita? Recibirás un correo unas horas antes para agendar tu Speaking.
-      Ábrelo en cuanto llegue y programa tu horario; si tardas, los espacios se pueden ocupar. Revisa
-      también spam.
+   • ¿Cómo me entero de mi cita? Recibirás un correo electrónico con el horario asignado para tu cita
+      de Speaking y el enlace de acceso a la sesión por Zoom. Asegúrate de revisar tu bandeja de
+      entrada y las carpetas de spam o correo no deseado.
 
    • ¿Es individual? Puede ser individual o en pareja, según la metodología del examen.
 
@@ -190,6 +189,117 @@ horas antes te llega un correo para programarlo, así que mantente atento a tu b
 
    • No me llegó el link. Revisa spam. Si no está, el asistente pasa tu caso a un humano con tu
       nombre y correo.
+
+Safe Exam Browser (SEB)
+Fuente: "FAQ - SEB" (30-nov-2026). Enlaces permitidos en esta sección: https://oxfordeducation.assessmentq.com/code
+y la carpeta de instalación https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA
+
+1. ¿Qué es Safe Exam Browser (SEB)?
+Es un navegador seguro que se utiliza durante determinadas evaluaciones en línea para restringir el acceso a otras aplicaciones, pestañas y recursos del equipo mientras se realiza el examen.
+2. ¿Es necesario instalar SEB antes de realizar la evaluación?
+Sí. Cuando el proceso requiere SEB, es necesario descargarlo e instalarlo previamente en el equipo donde se realizará la evaluación.
+3. ¿Dónde puedo descargar SEB?
+Se debe utilizar el enlace de descarga e instrucciones compartido en el correo de indicaciones de la evaluación.
+4. ¿Dónde puedo encontrar los enlaces de descarga e instrucciones para instalar SEB?
+Puede consultar la carpeta de materiales de instalación en el siguiente enlace, donde encontrará los enlaces de descarga y recursos necesarios para instalar Safe Exam Browser:
+https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA
+5. ¿Puedo utilizar Safe Exam Browser en una Chromebook?
+No. Safe Exam Browser no funciona en dispositivos Chromebook, por lo que es necesario realizar la evaluación desde una computadora con un sistema operativo compatible.
+6. ¿Debo abrir SEB después de instalarlo?
+No. Una vez instalado, no se debe ejecutar manualmente. El aspirante debe ingresar al enlace de la evaluación, introducir su código personal y permitir que la plataforma abra SEB automáticamente.
+7. ¿Qué sucede si abro SEB directamente desde mi computadora?
+Puede generar problemas de configuración o impedir que se inicie correctamente la evaluación. SEB debe abrirse desde el enlace proporcionado para realizar el examen.
+8. ¿Tengo que instalar SEB cada vez que presento una evaluación?
+La instalación se realiza previamente en el equipo. Sin embargo, es importante seguir las instrucciones correspondientes a cada proceso y utilizar el enlace de acceso indicado.
+9. ¿Puedo instalar SEB el mismo día de mi evaluación?
+Es recomendable instalarlo y verificar su funcionamiento con anticipación para evitar inconvenientes técnicos al momento de presentar el examen.
+10. ¿Puedo utilizar SEB en cualquier computadora?
+Debe utilizarse una computadora compatible con el programa. No debe asumirse que cualquier dispositivo o sistema operativo es compatible.
+2. Acceso a la evaluación mediante SEB
+11. ¿Cómo ingreso a mi evaluación?
+	•	Instalar previamente SEB.
+	•	Ingresar a https://oxfordeducation.assessmentq.com/code.
+	•	Introducir el código personal que recibió por correo electrónico.
+	•	Permitir que la plataforma abra SEB automáticamente.
+	•	Continuar con las instrucciones que aparecen en pantalla.
+12. ¿Debo introducir mi código antes o después de abrir SEB?
+El código se introduce en la plataforma de acceso. No se debe abrir SEB manualmente.
+13. ¿Qué hago si SEB no se abre automáticamente?
+Primero, verificar que esté correctamente instalado. También es importante comprobar que se esté ingresando desde el enlace de la plataforma y que la conexión a internet sea estable.
+14. ¿Puedo ingresar a la evaluación desde Google Chrome?
+Sí. Se utiliza el navegador para acceder a la plataforma e introducir el código. Una vez iniciado el proceso, SEB se abre automáticamente cuando la evaluación lo requiere.
+15. ¿Puedo abrir otras pestañas o programas mientras utilizo SEB?
+No es recomendable. SEB restringe el acceso a otras aplicaciones y recursos durante la evaluación.
+16. ¿Puedo salir de SEB una vez iniciada la evaluación?
+No se debe cerrar ni abandonar SEB durante la evaluación, ya que puede interrumpirse el acceso y generar problemas para continuar.
+3. Problemas durante la instalación y el acceso
+17. ¿Qué hago si SEB no se instala correctamente?
+Se debe verificar que se haya descargado la versión correspondiente al sistema operativo y completar correctamente el proceso de instalación.
+18. ¿Qué hago si SEB no inicia?
+	•	Verificar que la instalación se haya completado correctamente.
+	•	Confirmar que no se esté ejecutando manualmente.
+	•	Ingresar nuevamente desde el enlace de la evaluación.
+	•	Comprobar que la conexión a internet sea estable.
+	•	Reiniciar el equipo si el problema continúa.
+19. ¿Qué hago si aparece un error al intentar abrir SEB?
+Se debe identificar el mensaje que aparece en pantalla. Es recomendable tomar una captura del error para que el área de soporte pueda revisar el inconveniente.
+20. ¿Qué hago si SEB se queda congelado o deja de responder?
+Se debe evitar intentar abrir repetidamente la evaluación. Primero hay que identificar si el programa continúa bloqueado y reportar el problema al área de soporte.
+21. ¿Qué sucede si mi conexión a internet se interrumpe mientras utilizo SEB?
+Una conexión inestable puede ocasionar interrupciones durante el inicio o desarrollo de la evaluación. Se recomienda verificar la conexión y, si el inconveniente persiste, reportarlo.
+22. ¿Qué puedo hacer si SEB presenta problemas relacionados con mi conexión?
+Como primera medida, se puede reiniciar el módem y verificar que la conexión sea estable antes de intentar ingresar nuevamente.
+4. Pantalla roja y código de salida
+Incidencias técnicas
+23. ¿Por qué aparece una pantalla roja en SEB?
+Puede aparecer cuando SEB detecta una interrupción o una situación que activa su mecanismo de seguridad. También puede presentarse cuando el programa se cierra de manera inesperada.
+24. ¿Qué significa la pantalla roja que solicita un código de salida?
+Significa que SEB ha bloqueado el acceso y solicita una contraseña para salir o desbloquear la sesión.
+25. ¿Cuál es el código de salida cuando aparece la pantalla roja?
+El código que habíamos manejado en nuestras indicaciones anteriores es 12345.
+26. ¿Qué hago después de introducir el código de salida?
+Una vez que se haya podido salir de la pantalla de bloqueo, es necesario revisar la instalación y las condiciones del equipo antes de intentar ingresar nuevamente.
+27. ¿Por qué vuelve a aparecer la pantalla roja?
+Puede estar relacionado con:
+	•	Una instalación incorrecta.
+	•	Haber ejecutado SEB manualmente.
+	•	Una interrupción inesperada del programa.
+	•	Una conexión inestable.
+	•	Algún proceso del equipo que interfiera con SEB.
+28. ¿Qué hago si la pantalla roja aparece varias veces?
+Se recomienda no continuar intentando ingresar repetidamente. Es necesario revisar la instalación, reiniciar el equipo y, si el problema continúa, enviar una captura al área de soporte.
+29. ¿Qué sucede si cierro SEB accidentalmente durante la evaluación?
+Puede generarse un bloqueo o una interrupción de la sesión. Se debe reportar inmediatamente para que el área correspondiente revise el caso.
+5. Problemas específicos en Mac
+30. ¿Puedo utilizar SEB en una computadora Mac?
+Sí, siempre que el equipo y la versión de macOS sean compatibles con la versión de SEB indicada.
+31. ¿La instalación de SEB en Mac es diferente a la de Windows?
+Sí. En Mac, después de descargar el instalador, se debe completar el procedimiento de instalación correspondiente y colocar la aplicación en la carpeta de Aplicaciones.
+32. ¿Qué hago si SEB no abre en mi Mac?
+Verificar que esté instalado correctamente, que se encuentre en la carpeta de Aplicaciones y que se haya descargado la versión adecuada.
+33. ¿Qué hago si SEB presenta errores o se queda bloqueado en Mac?
+Se debe identificar el mensaje que aparece, revisar la instalación y reportar el problema con una captura de pantalla.
+34. ¿Puedo utilizar una Mac si nunca he instalado SEB?
+Sí, siempre que sea compatible. Lo recomendable es realizar la instalación y las verificaciones necesarias antes de la evaluación.
+6. Videos e instrucciones de apoyo
+35. ¿Dónde puedo encontrar los videos para instalar SEB?
+Los videos de instalación y las instrucciones se comparten como material adjunto en el primer correo de indicaciones.
+36. ¿Es necesario revisar los videos antes de instalar SEB?
+Sí, es recomendable revisarlos para seguir correctamente los pasos de instalación y evitar errores.
+37. ¿Qué hago si no encuentro los videos o el correo de instrucciones?
+Se recomienda revisar las carpetas de correo no deseado, spam y promociones. Si no se encuentra el mensaje, se puede solicitar nuevamente al área correspondiente.
+38. ¿Puedo instalar SEB siguiendo únicamente las instrucciones escritas?
+Sí, siempre que se sigan los pasos indicados. Los videos funcionan como material de apoyo.
+7. Atención y reporte de incidencias
+39. ¿Qué información debo proporcionar si tengo problemas con SEB?
+Para poder revisar el inconveniente, es importante proporcionar:
+	•	Nombre completo.
+	•	Correo electrónico registrado.
+	•	Etapa de evaluación que está realizando.
+	•	Descripción del problema.
+	•	Captura de pantalla del error, si aparece alguno.
+40. ¿Qué hago si después de seguir las instrucciones SEB continúa sin funcionar?
+Se debe comunicar el inconveniente al área de soporte, proporcionando la información necesaria para revisar el caso.
 
 Solución de problemas técnicos
 Casi todas las fallas se resuelven refrescando la página, cambiando a Firefox o Chrome, o cambiando de
@@ -264,6 +374,9 @@ a un humano.
 
   Corrección de nombre o correo            Nombre correcto completo, correo           Mesa de ayuda
                                            correcto                                   OXED
+
+  SEB sigue sin funcionar o la pantalla    Nombre completo, correo, etapa de           Mesa de ayuda
+  roja aparece varias veces                evaluación, descripción, captura           OXED
 
   Quejas o casos sensibles                 Nombre y descripción                       Mesa de ayuda
                                                                                       OXED
