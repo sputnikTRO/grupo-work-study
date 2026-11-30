@@ -234,7 +234,7 @@ ok('intención fuerte → modo evento directo con prompt aislado (sin FAQ comerc
 reset();
 await handleMessage(msg('Hola'), 'pnid');
 assert.ok(SENT[1].text.includes('3.- Soy docente del Edomex'), 'opción 3 visible');
-assert.ok(SENT[0].text.includes('Estoy disponible las 24 horas.') && !SENT[0].text.includes('9:00 a 18:00'), 'bienvenida 24 h con el flag: ' + SENT[0].text);
+assert.strictEqual(SENT[0].text, '¡Hola! Gracias por escribir a Oxford Education. ¿En qué puedo apoyarte hoy?', 'bienvenida sin horario con el flag');
 SENT.length = 0;
 await handleMessage(msg('3'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'evento'); assert.ok(SENT[0].text.startsWith('Hola, teacher'));
@@ -251,6 +251,17 @@ assert.ok(SENT.some((m) => m.text.includes('máximo de 20 minutos')), 'plantilla
 assert.ok(!SENT.some((m) => /\[ESCALAR/.test(m.text)), 'no se filtra la etiqueta');
 assert.strictEqual(TEMPLATES_SENT.length, 0, 'ninguna plantilla comercial'); assert.ok(!DB_LEAD.assignedAdvisor);
 ok('escalamiento → caso evento, aviso a Karen por texto con "Quién decide", docente recibe Escalamiento');
+
+// 3b. Fuera de horario (domingo 3:00 CDMX) el caso del evento avisa de inmediato
+{
+  const { createCase } = await import('../src/units/oxford-education/ws/cases.js');
+  const n0 = CASES.length; SENT.length = 0;
+  const c = await createCase({ conv: { id: 'convX' }, contact: { id: 'c1' }, phone: '5215500000000', programa: 'evento_edomex', now: new Date('2026-11-29T09:00:00Z'),
+    draft: { fullName: 'Prueba Madrugada', email: 'x@x.mx', stage: 'Quejas', description: 'prueba' }, motivo: 'Mesa de ayuda OXED' });
+  assert.strictEqual(c.status, 'asignado'); assert.ok(SENT.some((m) => m.to.endsWith('5500000001')));
+  CASES.splice(n0);
+  ok('fuera de horario (domingo 3:00) el caso del evento avisa de inmediato a la primera persona');
+}
 
 // 4. Cadena de 6 a 3 minutos, 24/7, luego queda pendiente
 const t0 = new Date(c1.slaDueAt).getTime() - 3 * 60000;
@@ -370,7 +381,7 @@ await handleMessage(msg('Hola, sigo con mi duda'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'filtro_previo', 'entra al flujo normal como conversación nueva');
 assert.ok(SENT[0].text.includes('Gracias por escribir a Oxford Education'), 'bienvenida normal');
 assert.ok(!SENT[1].text.includes('3.- Soy docente'), 'sin opción 3 con el flag apagado');
-assert.ok(SENT[0].text.includes('9:00 a 18:00') && !SENT[0].text.includes('24 horas'), 'bienvenida original con el flag apagado');
+assert.ok(SENT[0].text.includes('9:00 a 18:00') && SENT[0].text.includes('horario'), 'bienvenida original con el flag apagado');
 assert.strictEqual(DB_CONV.metadata.evento.activo, false);
 const r2 = await executeHandoffToAdvisor({ ...DB_LEAD, state: 'Jalisco', municipality: 'Guadalajara' }, { ...DB_CONV, metadata: { evento: { activo: true } } }, { id: 'c1' }, 'prueba');
 assert.notStrictEqual(r2.blockedByEvent, true, 'con el flag apagado el guard no aplica');
