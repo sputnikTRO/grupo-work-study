@@ -1,26 +1,24 @@
 /**
  * Evento Edomex — consulta de código DETERMINÍSTICA (sin LLM).
- * Da el código solo si nombre completo Y correo coinciden con la MISMA fila.
+ * Regla del cliente: nombre idéntico = TODOS los nombres y AMBOS apellidos
+ * (First name + Last name de la lista "Sign-in codes"); el orden puede ser
+ * nombre+apellidos o apellidos+nombre. Sin correo. Coincidencia parcial no
+ * da el código ni revela que existe. El primer WhatsApp que recibe un código
+ * queda ligado a ese docente+examen.
  * Nunca escribe el código en logs ni en la bitácora (event_code_requests).
  */
 import prisma from '../../../core/database/client.js';
 
 export const MAX_FALLIDOS_HORA = 3;
+export const MAX_INTENTOS_NOMBRE = 2;
 export const EVENT_LINK = 'https://oxfordeducation.assessmentq.com/code';
 
+/** Mayúsculas, sin acentos, ñ→N, sin puntos ni signos, espacios simples. */
 export function normName(s) {
-  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
-    .replace(/[^A-ZÑ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 export const normEmail = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
-const tokensKey = (n) => normName(n).split(' ').filter(Boolean).sort().join(' ');
-
-/** Todos los tokens de nombre y apellidos deben coincidir (sin importar orden, acentos ni mayúsculas). */
-export function nameMatches(input, stored) {
-  const a = tokensKey(input);
-  return a.length > 0 && a === tokensKey(stored);
-}
-
 const FILLER = new Set(['MI', 'NOMBRE', 'COMPLETO', 'ES', 'SOY', 'CORREO', 'ELECTRONICO', 'REGISTRADO', 'EMAIL', 'MAIL', 'Y', 'HOLA',
   'TEACHER', 'BUENAS', 'BUENOS', 'TARDES', 'DIAS', 'NOCHES', 'ME', 'LLAMO', 'CON', 'EL', 'QUE', 'REGISTRARON', 'MAESTRA', 'MAESTRO',
   'PROFESORA', 'PROFESOR', 'GRACIAS', 'AQUI', 'ESTA', 'ESTE', 'SON', 'MIS', 'DATOS', 'PERO', 'NO', 'LLEGO', 'CODIGO', 'POR', 'FAVOR',
@@ -28,8 +26,29 @@ const FILLER = new Set(['MI', 'NOMBRE', 'COMPLETO', 'ES', 'SOY', 'CORREO', 'ELEC
   'PERDI', 'TENGO', 'ENCUENTRO', 'ACCESO', 'EXAMEN', 'DIAGNOSTICO', 'CERTIFICACION', 'PARA', 'YA', 'HA', 'OTRA', 'VEZ', 'OIGA', 'OK', 'SI', 'MIO',
   'CUAL', 'ES', 'REGISTRE', 'USE', 'PROFE', 'MISS', 'GMAIL', 'HOTMAIL', 'OUTLOOK', 'COM', 'MX']);
 
+const nameTokens = (n) => normName(n).split(' ').filter((w) => w && !FILLER.has(w));
+/** Llave de búsqueda: tokens ordenados (mismo cálculo para la lista y para lo que escribe el docente). */
+export const nameKey = (n) => nameTokens(n).sort().join(' ');
+
+/** Todos los tokens de nombres y apellidos deben coincidir (sin importar orden, acentos, ñ, puntos ni mayúsculas). */
+export function nameMatches(input, stored) {
+  const a = nameKey(input);
+  return a.length > 0 && a === nameKey(stored);
+}
+
+/** ¿Lo que escribió es parte del nombre registrado (le falta un nombre o un apellido)? */
+export function partialMatch(input, stored) {
+  const a = nameTokens(input); const b = nameTokens(stored);
+  if (a.length < 2 || a.length >= b.length) return false;
+  const pool = [...b];
+  for (const t of a) { const i = pool.indexOf(t); if (i < 0) return false; pool.splice(i, 1); }
+  return true;
+}
+
 /** Saca correo y nombre de un mensaje libre ("Soy Ana López Pérez, ana@x.com"). */
 const INTERROGATIVAS = /^(que|qu[eé]|como|c[oó]mo|cuando|cu[aá]ndo|donde|d[oó]nde|cual|cu[aá]l|cuales|cu[aá]les|cuanto|cu[aá]nto|cuantos|por que|porque|para que|quien|qui[eé]n|puedo|puedes|hay|se puede|tengo que|debo|es|son|me|mi|el|la|los|las|si|no|ya|hola|oye|oiga|y)\b/i;
+
+const INTERROGATIVAS_FUERTES = /^(que|qu[eé]|como|c[oó]mo|cuando|cu[aá]ndo|donde|d[oó]nde|cual|cu[aá]l|cuanto|cu[aá]nto|por qu[eé]|porque|para qu[eé]|puedo|puedes|hay|se puede|tengo que|debo|ya|no|si|s[ií])\b/i;
 
 /** ¿El mensaje parece una pregunta o una frase, no un dato? (sin correo) */
 export function looksLikeQuestion(text) {
@@ -40,14 +59,22 @@ export function looksLikeQuestion(text) {
   return t.split(/\s+/).filter(Boolean).length > 7;
 }
 
-export function parseNameEmail(text) {
+const INTRO = /^\s*(hola|buen[oa]s? (dias|tardes|noches)|teacher|,|\.|\s)*\s*(mi nombre( completo)? es|me llamo|soy|nombre completo:?|nombre:?)\s*/i;
+
+/**
+ * @param {boolean} [expecting] — ya le pedimos su nombre: "Mi nombre es …" o un nombre largo
+ *   (4 nombres + 2 apellidos) cuentan como nombre; una pregunta sigue sin contar.
+ */
+export function parseNameEmail(text, expecting = false) {
   const t = String(text || '').replace(/\s*@\s*/g, '@');
   const m = /[A-Za-z0-9._%+\-ñÑ]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/.exec(t);
   const email = m ? normEmail(m[0]) : null;
-  const rest = m ? t.replace(m[0], ' ') : t;
+  let rest = m ? t.replace(m[0], ' ') : t;
+  if (expecting) rest = rest.replace(INTRO, '');
   const tokens = normName(rest).split(' ').filter((w) => w && !FILLER.has(w));
-  // Sin correo, una pregunta o frase larga NO es un nombre ("¿Qué va a evaluar el examen?").
-  const name = tokens.length >= 2 && tokens.length <= 7 && (email || !looksLikeQuestion(rest)) ? tokens.join(' ') : null;
+  // Una pregunta o frase NO es un nombre ("¿Qué va a evaluar el examen?").
+  const question = expecting ? /[?¿]/.test(rest) || INTERROGATIVAS_FUERTES.test(rest.trim()) : looksLikeQuestion(rest);
+  const name = tokens.length >= 2 && tokens.length <= 10 && (email || !question) ? tokens.join(' ') : null;
   return { name, email };
 }
 
@@ -64,7 +91,7 @@ export function examChoice(text, exams) {
   const t = normName(text).toLowerCase();
   const n = /^\s*(\d)\s*[.)-]?\s*$/.exec(String(text || ''));
   if (n) return exams[Number(n[1]) - 1] || null;
-  return exams.find((e) => t.includes(normName(e).toLowerCase().slice(0, 6))) || null;
+  return exams.find((e) => t.includes(normName(examLabel(e)).toLowerCase().slice(0, 6)) || t.includes(normName(e).toLowerCase().slice(0, 6))) || null;
 }
 
 export async function listLoaded() {
@@ -82,24 +109,38 @@ export async function logRequest(data) {
 }
 
 /**
- * Busca por nombre + correo.
- * @returns {{kind:'match', rows}|{kind:'solo_nombre'|'solo_correo'|'ninguno'}}
+ * Busca por nombre completo (sin correo).
+ * @returns {{kind:'match', rows}|{kind:'parcial', candidatos:number}|{kind:'ninguno'}}
+ *   'match' puede traer filas de varios exámenes y filas ambiguous (homónimos).
  */
-export async function lookup(name, email) {
-  const byEmail = await prisma.eventParticipant.findMany({ where: { emailNorm: normEmail(email) } });
-  const both = byEmail.filter((r) => nameMatches(name, r.fullName));
-  if (both.length) return { kind: 'match', rows: both };
-  if (byEmail.length) return { kind: 'solo_correo' };
-  const key = normName(name);
-  const byName = await prisma.eventParticipant.findMany({ where: { nameNorm: key } });
-  const byNameTokens = byName.length ? byName : (await prisma.eventParticipant.findMany({ where: { nameNorm: { contains: key.split(' ')[0] } }, take: 200 }))
-    .filter((r) => nameMatches(name, r.fullName));
-  if (byNameTokens.length) return { kind: 'solo_nombre' };
-  return { kind: 'ninguno' };
+export async function lookup(name) {
+  const key = nameKey(name);
+  if (!key) return { kind: 'ninguno' };
+  const rows = await prisma.eventParticipant.findMany({ where: { nameNorm: key } });
+  if (rows.length) return { kind: 'match', rows };
+  const toks = key.split(' ');
+  const cands = (await prisma.eventParticipant.findMany({ where: { AND: toks.map((t) => ({ nameNorm: { contains: t } })) }, take: 50 }))
+    .filter((r) => partialMatch(name, r.fullName));
+  return cands.length ? { kind: 'parcial', candidatos: cands.length } : { kind: 'ninguno' };
 }
 
+/**
+ * Liga el código al primer número que lo recibe. true = se puede entregar a este número.
+ * Atómico: dos números a la vez → solo uno gana.
+ */
+export async function bindPhone(rowId, phone, now = new Date()) {
+  const r = await prisma.eventParticipant.updateMany({
+    where: { id: rowId, OR: [{ boundPhone: null }, { boundPhone: phone }] },
+    data: { boundPhone: phone, boundAt: now },
+  });
+  return r.count === 1;
+}
+
+const EXAM_LABEL = { DIAGNOSTIC: 'Diagnóstico', CERTIFICATION: 'Certificación' };
+export const examLabel = (e) => EXAM_LABEL[String(e || '').toUpperCase()] || e || '';
+
 export function codeMessage(row) {
-  const exam = row.exam ? ` de ${row.exam}` : '';
+  const exam = row.exam ? ` del examen ${examLabel(row.exam)}` : '';
   return `Hola, teacher. Tu código${exam} es: *${row.code}*\n\n`
     + `1. Abre ${EVENT_LINK} en Google Chrome.\n`
     + '2. Escribe el código tal como viene (formato ABC-123-XYZ) y da clic en "Continuar".\n'
@@ -109,9 +150,10 @@ export function codeMessage(row) {
 }
 
 export const TXT_PEDIR_DATOS = 'Hola, teacher. Los códigos se enviaron por correo con el título "Welcome to Oxford TCC"; revisa también spam o correo no deseado. '
-  + 'Si no lo encuentras, compárteme tu nombre completo (nombre y apellidos) y el correo con el que te registraron, y lo busco.';
-export const TXT_PEDIR_CORREO = 'Gracias, teacher. ¿Me compartes también el correo con el que te registraron?';
-export const TXT_PEDIR_NOMBRE = 'Gracias, teacher. ¿Me compartes también tu nombre completo, con nombre y apellidos, tal como te registraron?';
-export const TXT_NO_ENCONTRADO = 'Hola, teacher. No te encuentro con esos datos. Revisa que el nombre esté completo (nombre y apellidos) y que el correo sea el que registraste, y mándamelos de nuevo.';
-export const TXT_PENDIENTE = 'Gracias, teacher. Ya registré tu nombre y correo para verificarlos; en cuanto lo confirme te escribo por aquí con tu código. Mientras tanto, revisa spam y busca "Welcome to Oxford TCC".';
-export const examQuestion = (exams) => `Hola, teacher. Encontré más de un examen con tus datos. ¿De cuál necesitas el código?\n${exams.map((e, i) => `${i + 1}.- ${e}`).join('\n')}`;
+  + 'Si no lo encuentras, escríbeme tu nombre completo tal como te registraste, con todos tus nombres y tus dos apellidos, y lo busco.';
+// Mismo texto para coincidencia parcial y para "no existe": no revela si el docente está en la lista.
+export const TXT_NOMBRE_COMPLETO = 'Gracias, teacher. Para buscarlo necesito tu nombre completo tal como te registraste, con todos tus nombres y tus dos apellidos. ¿Me lo compartes?';
+export const TXT_PEDIR_DATOS_CASO = 'No te encuentro con ese nombre, teacher. Para pasar tu caso a la coordinación, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
+export const TXT_PEDIR_DATOS_REVISION = 'Por seguridad no puedo enviar ese código por este medio, teacher. Para que la mesa de ayuda lo revise, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
+export const TXT_PENDIENTE = 'Gracias, teacher. Ya registré tu nombre para verificarlo; en cuanto lo confirme te escribo por aquí con tu código. Mientras tanto, revisa spam y busca "Welcome to Oxford TCC".';
+export const examQuestion = (exams) => `Hola, teacher. Encontré más de un examen con tus datos. ¿De cuál necesitas el código?\n${exams.map((e, i) => `${i + 1}.- ${examLabel(e)}`).join('\n')}`;

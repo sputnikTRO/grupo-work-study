@@ -76,8 +76,8 @@ No me llegó el correo.
     3. Si revisas desde el celular, ábrelo también en computadora; algunas apps ocultan correos
         marcados como importantes.
 
-    4. Si no aparece, el asistente pide tu nombre completo y correo para verificar que estés en lista y
-        reenviarlo.
+    4. Si no aparece, el asistente pide tu nombre completo tal como te registraste (todos tus nombres y
+        tus dos apellidos) para verificar que estés en lista y reenviarlo. No se pide correo para el código.
 
 ¿Es el mismo código para todos los exámenes? No. Cada examen tiene su propio código y llega en un
 correo distinto. Revisa que uses el código del examen que vas a presentar.

@@ -3,19 +3,19 @@
  * Sin efectos: lo usan load-event-list.mjs y sus pruebas.
  */
 import fs from 'node:fs';
-import { normName, normEmail } from '../../src/units/oxford-education/evento/codes.js';
+import { normName, normEmail, nameKey } from '../../src/units/oxford-education/evento/codes.js';
 
 const key = (h) => String(h || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 // Encabezado normalizado → campo. Se mapea por nombre, no por posición.
 const ALIASES = {
   fullName: ['nombre completo', 'nombre del docente', 'docente', 'participante', 'nombre completo del docente'],
-  nombre: ['nombre', 'nombres', 'nombre s'],
+  nombre: ['nombre', 'nombres', 'nombre s', 'first name', 'first names', 'firstname'],
   paterno: ['apellido paterno', 'primer apellido', 'paterno'],
   materno: ['apellido materno', 'segundo apellido', 'materno'],
-  apellidos: ['apellidos'],
+  apellidos: ['apellidos', 'last name', 'last names', 'lastname', 'surname', 'surnames'],
   email: ['correo', 'correo electronico', 'email', 'e mail', 'mail', 'correo registrado'],
-  code: ['codigo', 'code', 'codigo de acceso', 'clave', 'codigo examen'],
+  code: ['codigo', 'code', 'codigo de acceso', 'clave', 'codigo examen', 'sign in code', 'signin code', 'sign in codes'],
   exam: ['examen', 'evaluacion', 'tipo de examen', 'fase', 'tipo', 'prueba'],
   cct: ['cct', 'clave cct', 'escuela', 'cct o escuela', 'centro de trabajo'],
   municipio: ['municipio'],
@@ -45,12 +45,20 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => String(c).trim()));
 }
 
+/** Examen y grupo desde el nombre del archivo ("… - GRUPO 1 - DIAGNOSTIC_Sign-in codes.xlsm"). */
+export function examGroupFromName(file) {
+  const base = String(file).split('/').pop().toUpperCase();
+  const exam = /CERTIFICA/.test(base) ? 'CERTIFICATION' : /DIAGNOS/.test(base) ? 'DIAGNOSTIC' : null;
+  const g = /GRUPO\s*[-_ ]?\s*(\d+)/.exec(base) || /GROUP\s*[-_ ]?\s*(\d+)/.exec(base);
+  return { exam, group: g ? g[1] : null };
+}
+
 export async function readTable(file) {
   if (/\.csv$/i.test(file)) return parseCsv(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(file);
-  const ws = wb.worksheets[0];
+  await wb.xlsx.readFile(file); // .xlsx y .xlsm (las macros se ignoran)
+  const ws = wb.worksheets.find((w) => key(w.name) === 'sign in codes') || wb.worksheets[0];
   const rows = [];
   ws.eachRow({ includeEmpty: false }, (r) => {
     rows.push(r.values.slice(1).map((v) => (v && typeof v === 'object' ? (v.text ?? v.result ?? (v.richText ? v.richText.map((t) => t.text).join('') : '')) : v ?? '')).map(String));
@@ -61,30 +69,40 @@ export async function readTable(file) {
 const CODE_RE = /^[A-Z0-9]{9}$/;
 export const codeChars = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-/** Filas → participantes + problemas. Nunca imprime códigos. */
-export function buildParticipants(table) {
+/**
+ * Filas → participantes + problemas. Nunca imprime códigos.
+ * @param {{exam?:string, group?:string}} [opts] examen/grupo para todo el archivo (si no trae columna de examen).
+ */
+export function buildParticipants(table, opts = {}) {
   const [headers, ...data] = table;
   const m = mapHeaders(headers);
   const missing = [];
-  if (m.email === undefined) missing.push('correo');
   if (m.code === undefined) missing.push('código');
   if (m.fullName === undefined && m.nombre === undefined) missing.push('nombre');
-  const out = []; const problems = { sinCodigo: [], codigoFormato: [], sinCorreo: [], sinNombre: [], duplicados: [] };
-  const seen = new Map();
+  if (m.fullName === undefined && m.nombre !== undefined && m.apellidos === undefined && m.paterno === undefined) missing.push('apellidos');
+  const out = [];
+  const problems = { sinCodigo: [], codigoFormato: [], sinNombre: [], nombreCorto: [], nombreDuplicado: [], codigoDuplicado: [] };
+  const seenName = new Map(); const seenCode = new Map();
   data.forEach((r, i) => {
     const line = i + 2;
     const get = (f) => (m[f] === undefined ? '' : String(r[m[f]] ?? '').trim());
     const fullName = (get('fullName') || [get('nombre'), get('paterno'), get('materno'), get('apellidos')].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
-    const email = get('email'); const code = get('code').toUpperCase().trim(); const exam = get('exam');
+    const email = get('email'); const code = get('code').toUpperCase().trim();
+    const exam = (opts.exam || get('exam') || '').toUpperCase();
     if (!fullName) problems.sinNombre.push(line);
-    if (!email) problems.sinCorreo.push(line);
+    else if (nameKey(fullName).split(' ').length < 2) problems.nombreCorto.push(line);
     if (!code) problems.sinCodigo.push(line);
     else if (!CODE_RE.test(codeChars(code))) problems.codigoFormato.push(line);
-    const dupKey = `${normEmail(email)}|${key(exam)}`;
-    if (email && seen.has(dupKey)) problems.duplicados.push(`${seen.get(dupKey)} y ${line}`); else seen.set(dupKey, line);
-    if (fullName && email && code) {
-      out.push({ fullName, nameNorm: normName(fullName), email, emailNorm: normEmail(email), exam, code, cct: get('cct') || null, municipio: get('municipio') || null });
+    const nk = `${nameKey(fullName)}|${exam}`;
+    if (fullName && seenName.has(nk)) problems.nombreDuplicado.push(`${seenName.get(nk)} y ${line}`); else seenName.set(nk, line);
+    if (code && seenCode.has(codeChars(code))) problems.codigoDuplicado.push(`${seenCode.get(codeChars(code))} y ${line}`); else seenCode.set(codeChars(code), line);
+    if (fullName && code) {
+      out.push({ fullName, nameNorm: nameKey(fullName), email: email || null, emailNorm: email ? normEmail(email) : null, exam, group: opts.group || '', code,
+        cct: get('cct') || null, municipio: get('municipio') || null, _line: line });
     }
   });
-  return { headers, map: m, missing, participants: out, problems, total: data.length };
+  // Mismo nombre completo en el mismo examen dentro del archivo → ambiguos (no se entregan por chat).
+  const count = new Map(); for (const p of out) count.set(`${p.nameNorm}|${p.exam}`, (count.get(`${p.nameNorm}|${p.exam}`) || 0) + 1);
+  for (const p of out) p.ambiguous = count.get(`${p.nameNorm}|${p.exam}`) > 1;
+  return { headers, map: m, missing, participants: out, problems, total: data.length, normName };
 }
