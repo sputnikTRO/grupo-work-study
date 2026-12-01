@@ -454,3 +454,26 @@ export async function readRange(spreadsheetId, range) {
     throw error;
   }
 }
+
+/**
+ * Updates several A1 ranges in ONE request (values.batchUpdate).
+ *
+ * @param {string} spreadsheetId - Google Sheets ID
+ * @param {Array<{range: string, values: Array<Array>}>} data
+ * @returns {Promise<Object>} Response from Sheets API
+ */
+export async function batchUpdateRanges(spreadsheetId, data) {
+  const sheetsLogger = logger.child({ spreadsheetId, ranges: data.length, function: 'sheets.batchUpdateRanges' });
+  try {
+    const client = getClient();
+    const response = await client.spreadsheets.values.batchUpdate({
+      spreadsheetId,
+      requestBody: { valueInputOption: 'USER_ENTERED', data },
+    });
+    sheetsLogger.info({ updatedRanges: response.data.totalUpdatedRows }, 'Ranges updated successfully');
+    return response.data;
+  } catch (error) {
+    sheetsLogger.error({ err: error }, 'Error batch-updating ranges');
+    throw error;
+  }
+}
