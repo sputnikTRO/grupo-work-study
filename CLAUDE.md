@@ -490,7 +490,8 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
 - **Pestaña "Docentes"** (`evento/docentes-sheet.js`, misma hoja): una fila por cada docente que entró a
   modo evento, se escale o no (ID de conversación, primer/último mensaje, últimos 4 del teléfono, nombre
   que dio, estado del código —nunca el código—, examen, grupo, mensajes, último mensaje con códigos
-  enmascarados, casos, estado). Se crea sola si no existe; upsert en una sola escritura cada 60 s.
+  enmascarados, casos, estado, asesores avisados con la cadena y quién atendió). Se crea sola si no existe
+  y agrega columnas nuevas al final; upsert en una sola escritura cada 60 s, también cuando cambia un caso.
 
 **Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
 de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".

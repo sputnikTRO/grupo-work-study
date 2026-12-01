@@ -11,15 +11,24 @@ import prisma from '../../../core/database/client.js';
 import * as sheets from '../../../core/sheets/client.js';
 import { env } from '../../../config/env.js';
 import logger from '../../../utils/logger.js';
-import { cdmx } from './cases-sheet.js';
+import { cdmx, chainSummary } from './cases-sheet.js';
 import { examLabel } from './codes.js';
 
 export const DOCENTES_TAB = 'Docentes';
 export const DOCENTES_HEADERS = [
   'ID', 'Primer mensaje (CDMX)', 'Último mensaje (CDMX)', 'Teléfono (últimos 4)', 'Nombre que dio', 'Código',
   'Examen', 'Grupo', 'Consultas de código', 'Mensajes del docente', 'Último mensaje del docente', 'Casos escalados',
-  'Estado', 'Última actualización',
+  'Estado', 'Última actualización', 'Asesores avisados', 'Atendió',
 ];
+const CASE_STATUS = { pendiente_aviso: 'pendiente de aviso', asignado: 'esperando ATIENDO', atendiendo: 'atendiendo', sin_confirmar: 'nadie respondió', resuelto: 'resuelto' };
+const hhmm = (d) => (d ? cdmx(d).slice(11) : '');
+const many = (cases, f) => cases.map((c) => (cases.length > 1 ? `#${c.caseNumber} ${f(c)}` : f(c))).join(' · ');
+/** "Jorge Gil 17:10 · resuelto 17:25" / "— · nadie respondió" */
+export function atendio(c) {
+  const quien = c.confirmedBy && !/^PRUEBA/.test(c.confirmedBy) ? `${c.confirmedBy} ${hhmm(c.confirmedAt)}`.trim() : '—';
+  const st = CASE_STATUS[c.status] || c.status || '';
+  return `${quien} · ${st}${c.status === 'resuelto' && c.resolvedAt ? ` ${hhmm(c.resolvedAt)}` : ''}`;
+}
 const log = () => logger.child({ unit: 'oxford_education', mod: 'evento-docentes-sheet' });
 const txt = (v) => (v === null || v === undefined || v === '' ? '' : `'${String(v)}`);
 const CODE_RE = /\b[A-Z0-9]{3}[-\s]?[A-Z0-9]{3}[-\s]?[A-Z0-9]{3}\b/gi;
@@ -64,6 +73,8 @@ export function docenteToRecord({ conv, phone, inbound = {}, requests = [], case
     'Casos escalados': txt(cases.map((c) => `#${c.caseNumber} ${c.stage}`).join(' · ')),
     Estado: txt(conv.flowNode === 'evento' || ev.activo ? 'En modo evento' : 'Salió al menú'),
     'Última actualización': txt(cdmx(new Date())),
+    'Asesores avisados': txt(many(cases, chainSummary)),
+    'Atendió': txt(many(cases, atendio)),
   };
 }
 
@@ -94,8 +105,14 @@ export async function checkDocentesSheet(id = env.OXED_EVENT_CASES_SHEET_ID) {
       await withRetry(() => sheets.updateRange(id, `'${DOCENTES_TAB}'!A1:${colLetter(DOCENTES_HEADERS.length - 1)}1`, [DOCENTES_HEADERS]));
       headers = DOCENTES_HEADERS.slice();
     }
-    const missing = DOCENTES_HEADERS.filter((h) => !headers.includes(h));
-    if (missing.length) log().error({ missing }, 'ALERTA: la pestaña "Docentes" no tiene todos los encabezados esperados — esas columnas no se llenan');
+    let missing = DOCENTES_HEADERS.filter((h) => !headers.includes(h));
+    if (missing.length) {
+      // Columnas nuevas: se agregan al final de la fila 1 sin mover las existentes.
+      const next = [...headers, ...missing];
+      await withRetry(() => sheets.updateRange(id, `'${DOCENTES_TAB}'!A1:${colLetter(next.length - 1)}1`, [next]));
+      log().info({ added: missing }, 'Pestaña "Docentes": columnas nuevas agregadas');
+      headers = next; missing = [];
+    }
     state = { id, headers };
     return { missing };
   } catch (err) {
@@ -107,10 +124,13 @@ export async function checkDocentesSheet(id = env.OXED_EVENT_CASES_SHEET_ID) {
 
 /** Conversaciones que entraron a modo evento y tuvieron actividad desde `since`. */
 async function changedConversations(since) {
+  const viaCases = since
+    ? (await prisma.supportCase.findMany({ where: { programa: 'evento_edomex', updatedAt: { gte: since } }, select: { conversationId: true } })).map((c) => c.conversationId)
+    : [];
   const rows = since
     ? await prisma.$queryRaw`SELECT id FROM conversations WHERE unit::text = 'oxford_education' AND metadata ? 'evento' AND last_message_at >= ${since}`
     : await prisma.$queryRaw`SELECT id FROM conversations WHERE unit::text = 'oxford_education' AND metadata ? 'evento'`;
-  return rows.map((r) => r.id);
+  return [...new Set([...rows.map((r) => r.id), ...viaCases])];
 }
 
 /** Una pasada: upsert de los docentes con actividad desde la última. Nunca lanza. */
