@@ -13,7 +13,7 @@ mock.module('../src/core/database/client.js', { defaultExport: {
   $queryRaw: async (_strings, ...vals) => CONVS.filter((c) => c.metadata?.evento && (!vals[0] || c.lastMessageAt >= vals[0])).map((c) => ({ id: c.id })),
   conversation: { findMany: async ({ where }) => CONVS.filter((c) => where.id.in.includes(c.id)).map((c) => ({ ...c })) },
   eventCodeRequest: { findMany: async ({ where }) => REQS.filter((r) => where.conversationId.in.includes(r.conversationId)) },
-  supportCase: { findMany: async ({ where }) => CASES.filter((c) => where.conversationId.in.includes(c.conversationId)) },
+  supportCase: { findMany: async ({ where }) => CASES.filter((c) => (where.conversationId ? where.conversationId.in.includes(c.conversationId) : c.updatedAt >= where.updatedAt.gte)) },
   eventParticipant: { findMany: async ({ where }) => [{ id: 'p1', group: '2', exam: 'DIAGNOSTIC' }].filter((p) => where.id.in.includes(p.id)) },
   message: {
     groupBy: async ({ where }) => where.conversationId.in.map((cid) => { const m = MSGS.filter((x) => x.conversationId === cid); return { conversationId: cid, _count: { _all: m.length }, _min: { createdAt: m[0]?.createdAt }, _max: { createdAt: m.at(-1)?.createdAt } }; }),
@@ -46,7 +46,8 @@ MSGS = [
   { conversationId: 'bbbbbbbb-2', createdAt: t(2), content: '¿Qué evalúa el examen?' },
 ];
 REQS = [{ conversationId: 'aaaaaaaa-1', outcome: 'entregado', fullName: 'DOCENTE FICTICIA UNO', exam: 'DIAGNOSTIC', participantId: 'p1', createdAt: t(3) }];
-CASES = [{ conversationId: 'bbbbbbbb-2', caseNumber: 7, stage: 'Quejas', fullName: 'Docente Ficticio Dos', programa: 'evento_edomex' }];
+CASES = [{ conversationId: 'bbbbbbbb-2', caseNumber: 7, stage: 'Quejas', fullName: 'Docente Ficticio Dos', programa: 'evento_edomex', updatedAt: t(6), status: 'asignado', assignedName: 'Asesora Dos',
+  attempts: [{ nombre: 'Asesora Uno', assignedAt: t(2), result: 'no_confirmo' }, { nombre: 'Asesora Dos', assignedAt: t(5), result: 'esperando' }] }];
 
 let r = await m.syncDocentes(t(10));
 assert.deepStrictEqual(CALLS.slice(0, 2).map((c) => c[0]), ['create', 'update']); assert.deepStrictEqual(SHEET[0], H);
@@ -70,6 +71,16 @@ assert.strictEqual(r.updated, 1); assert.strictEqual(r.appended, 0); assert.stri
 assert.deepStrictEqual(CALLS, [['batch', 1]]); assert.strictEqual(rowOf(1)['Mensajes del docente'], '3');
 ok('upsert por ID en UNA llamada de escritura; sin duplicar filas');
 
+const b2 = rowOf(2);
+assert.strictEqual(b2['Asesores avisados'], "'1 · Asesora 21:02 ✗ → Asesora 21:05 ⏳"); assert.strictEqual(b2['Atendió'], "'— · esperando ATIENDO");
+ok('escalado: cadena de asesores avisados y quién atendió');
+// ATIENDO + LISTO sin que el docente escriba de nuevo → la fila se actualiza igual
+Object.assign(CASES[0], { updatedAt: t(40), status: 'resuelto', confirmedBy: 'Asesora Dos', confirmedAt: t(36), resolvedAt: t(39), attempts: [CASES[0].attempts[0], { ...CASES[0].attempts[1], result: 'confirmo' }] });
+r = await m.syncDocentes(t(41));
+assert.strictEqual(r.updated, 1);
+assert.strictEqual(rowOf(2)['Atendió'], "'Asesora Dos 21:36 · resuelto 21:39"); assert.ok(rowOf(2)['Asesores avisados'].endsWith('✓'));
+ok('ATIENDO/LISTO del asesor actualizan la fila aunque el docente no vuelva a escribir');
+
 m._resetDocentesForTests(); FAIL = 99;
 r = await m.syncDocentes(t(30));
 assert.strictEqual(r.ok, false); assert.ok(LOGS.some(([lv]) => lv === 'error'));
@@ -79,4 +90,9 @@ ok('si Sheets falla, no lanza (el bot sigue) y en la siguiente pasada se recuper
 
 assert.strictEqual(m.scrub(`mi código ${FAKE} y el CCT 15EPR0001X`), 'mi código [código] y el CCT 15EPR0001X');
 ok('enmascara códigos ABC-123-XYZ sin tocar CCT');
+// pestaña existente con los 14 encabezados viejos → agrega las 2 columnas nuevas al final
+m._resetDocentesForTests(); SHEET[0] = H.slice(0, 14); CALLS.length = 0;
+await m.syncDocentes(t(50));
+assert.deepStrictEqual(SHEET[0], H); assert.ok(CALLS.some((c) => c[0] === 'update' && /A1:P1/.test(c[1])));
+ok('pestaña ya creada: agrega "Asesores avisados" y "Atendió" al final sin mover columnas');
 console.log(`\nTODAS las verificaciones de la pestaña Docentes pasaron ✅ (${pass})`);
