@@ -16,7 +16,8 @@ import { chat } from '../../../core/ai/claude.js';
 import { renameLegacyPersona } from '../../../core/ai/persona-name.js';
 import { isStrongEventIntent, isWeakEventIntent, isEventExit, isFiltroOption3 } from './intent.js';
 import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, TAG_PEDIR_CODIGO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK, SEB_LINKS } from './prompt.js';
-import { createCase } from '../ws/cases.js';
+import { createCase, caseHolder } from '../ws/cases.js';
+import { isAdvisorWindowOpen } from '../../../services/advisor-command.service.js';
 import { eventConfig } from '../ws/config.js';
 import * as codes from './codes.js';
 import prisma from '../../../core/database/client.js';
@@ -84,7 +85,14 @@ export function sanitizeEventReply(text, contacts = []) {
  * Hook del motor (antes de W&S y del flujo comercial).
  * @returns {Promise<null|{handled:boolean}>} null = no es del evento, sigue el flujo normal
  */
-export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h }) {
+/** Capturas en modo evento: se guardan en el caso (o quedan para el siguiente) y le llegan a quien lo atiende. */
+async function storeEventImage(ctx, content) {
+  if (!content || content.type !== 'image') return;
+  const { storeAttachment } = await import('../ws/mode.js');
+  await storeAttachment(ctx, content);
+}
+
+export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h, content = null }) {
   if (!isEventEnabled()) {
     // Flag apagado con una conversación que quedó en modo evento: sale limpia y
     // este mismo mensaje entra al flujo normal como conversación nueva
@@ -107,6 +115,7 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
       await h.persistFlowNode(ctx.conv, h.FREEFORM);
       return null;
     }
+    await storeEventImage(ctx, content);
     return await eventTurn(ctx, text, h);
   }
 
@@ -126,6 +135,7 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
     await say(ctx, TEXTO_BIENVENIDA);
     return { handled: true, evento: true };
   }
+  await storeEventImage(ctx, content);
   return await eventTurn(ctx, text, h);
 }
 
@@ -134,7 +144,39 @@ async function setEvento(ctx, patch) {
   ctx.conv.metadata = await conversationService.mergeMetadata(ctx.conv.id, { evento });
 }
 
+const hhmmCdmx = (d) => new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+export const TEXTO_SEGUIMIENTO = 'Gracias, teacher. Agregué esta información a tu caso, que ya está con el equipo de soporte. Te responderemos por este medio o por correo.';
+
+/**
+ * Si la conversación ya tiene un caso del evento abierto, NO se abre otro (casos 7 y 8,
+ * 12 y 13…): se agrega como seguimiento y, si quien lo atiende tiene su ventana abierta,
+ * se le avisa. Devuelve el caso o null.
+ */
+async function appendToOpenCase(ctx, { caso, nombre, correo, resumen }) {
+  const open = await prisma.supportCase.findFirst({ where: { conversationId: ctx.conv.id, programa: 'evento_edomex', status: { not: 'resuelto' } }, orderBy: { createdAt: 'desc' } }).catch(() => null);
+  if (!open) return null;
+  const nota = `Seguimiento ${hhmmCdmx(new Date())}${caso && caso !== open.stage ? ` [${caso}]` : ''}: ${resumen || '—'}`;
+  await prisma.supportCase.update({
+    where: { id: open.id },
+    data: {
+      description: `${open.description}\n\n${nota}`.slice(0, 5000),
+      ...(nombre && (!open.fullName || open.fullName === 'sin nombre') ? { fullName: nombre } : {}),
+      ...(correo && (!open.email || open.email === 'sin correo') ? { email: correo } : {}),
+    },
+  });
+  ctx.log.info({ caseNumber: open.caseNumber }, 'Evento Edomex: seguimiento agregado al caso abierto (no se duplica)');
+  try {
+    const holder = ['asignado', 'atendiendo'].includes(open.status) ? caseHolder(open, eventConfig().contacts) : null;
+    if (holder && await isAdvisorWindowOpen({ unit: 'oxford_education', advisorPhone: holder.phone })) {
+      await sendTextMessage(holder.phone, `Caso #${open.caseNumber} (evento Edomex): el docente agregó información.\n${nota}`);
+    }
+  } catch (err) { ctx.log.warn({ err }, 'No se pudo avisar el seguimiento a quien atiende el caso'); }
+  return { ...open, seguimiento: true };
+}
+
 async function createEventCase(ctx, { caso, decide, nombre, correo, resumen }) {
+  const prev = await appendToOpenCase(ctx, { caso, nombre, correo, resumen });
+  if (prev) return prev;
   try {
     const c = await createCase({
       conv: ctx.conv, contact: ctx.contact, phone: ctx.phone, programa: 'evento_edomex',
@@ -185,9 +227,9 @@ async function askForCaseData(ctx, texto, escalar) {
 
 async function escalateNow(ctx, escalar, datos) {
   const correo = datos ? codes.parseNameEmail(datos).email : null;
-  await createEventCase(ctx, { ...escalar, correo, resumen: `${escalar.resumen}${datos ? ` Datos que dio (correo, CCT/escuela, municipio): ${datos}` : ' Sin datos de CCT/municipio.'}` });
+  const c = await createEventCase(ctx, { ...escalar, correo, resumen: `${escalar.resumen}${datos ? ` Datos que dio (correo, CCT/escuela, municipio): ${datos}` : ' Sin datos de CCT/municipio.'}` });
   await setEvento(ctx, LIMPIO);
-  await say(ctx, TEXTO_ESCALAMIENTO);
+  await say(ctx, c?.seguimiento ? TEXTO_SEGUIMIENTO : TEXTO_ESCALAMIENTO);
   return { handled: true, evento: true };
 }
 
@@ -315,8 +357,9 @@ async function eventTurn(ctx, text, h) {
   let reply = sanitizeEventReply(stripTags(raw), cfg.contacts);
   if (esc) {
     const [, caso, decide, nombre, correo, resumen] = esc.map((x) => (x || '').trim());
-    await createEventCase(ctx, { caso, decide, nombre, correo, resumen: resumen || text });
-    if (!/20 minutos/.test(reply)) reply = TEXTO_ESCALAMIENTO;
+    const c = await createEventCase(ctx, { caso, decide, nombre, correo, resumen: resumen || text });
+    if (c?.seguimiento) reply = TEXTO_SEGUIMIENTO;
+    else if (!/20 minutos/.test(reply)) reply = TEXTO_ESCALAMIENTO;
   }
   await say(ctx, reply || 'Hola, teacher. ¿Me cuentas tu duda sobre tu examen Oxford TCC? Con gusto te ayudo.');
   return { handled: true, evento: true };

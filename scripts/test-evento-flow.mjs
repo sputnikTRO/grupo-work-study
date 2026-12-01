@@ -40,7 +40,7 @@ resetState();
 
 const LLM = [];
 const CASES = [];
-const HIST = [];
+const HIST = []; const ATTS = [];
 const PARTS = [];
 const REQS = [];
 const PERSISTED = [];
@@ -58,7 +58,7 @@ logger.child = () => logger;
 mock.module('../src/utils/logger.js', { defaultExport: logger });
 mock.module('../src/utils/phone.js', { namedExports: { normalizePhone: (p) => (String(p).startsWith('+') ? p : `+521${p}`) } });
 mock.module('../src/core/whatsapp/parser.js', {
-  namedExports: { extractMessageContent: (m) => ({ text: m.text?.body ?? '', type: 'text', mediaUrl: null }) },
+  namedExports: { extractMessageContent: (m) => (m.type === 'image' ? { text: '[Imagen]', type: 'image', mediaUrl: m.image.id } : { text: m.text?.body ?? '', type: 'text', mediaUrl: null }) },
 });
 mock.module('../src/core/ai/claude.js', {
   namedExports: {
@@ -95,6 +95,7 @@ mock.module('../src/core/database/client.js', {
       create: async ({ data }) => { const c = { id: 'case' + (CASES.length + 1), caseNumber: CASES.length + 1, triedKeys: [], attempts: [], ...data }; CASES.push(c); return { ...c }; },
       update: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id); Object.assign(c, data); return { ...c }; },
       findUnique: async ({ where }) => { const c = CASES.find((x) => x.id === where.id || x.caseNumber === where.caseNumber); return c ? { ...c } : null; },
+      findFirst: async ({ where }) => { const c = CASES.filter((x) => x.conversationId === where.conversationId && (!where.programa || x.programa === where.programa) && (!where.status?.not || x.status !== where.status.not)).at(-1); return c ? { ...c } : null; },
       findMany: async ({ where }) => CASES.filter((c) => (!where.programa || c.programa === where.programa) && (typeof where.status === 'string' ? c.status === where.status : where.status?.in ? where.status.in.includes(c.status) : true) && (!where.slaDueAt || c.slaDueAt <= where.slaDueAt.lte) && (!where.notifyAt || c.notifyAt <= where.notifyAt.lte)).map((c) => ({ ...c })),
       updateMany: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id && (!where.status || (where.status.in ? where.status.in.includes(x.status) : x.status === where.status)) && (!where.assignedKey || x.assignedKey === where.assignedKey)); if (!c) return { count: 0 }; Object.assign(c, data); return { count: 1 }; },
     },
@@ -109,7 +110,7 @@ mock.module('../src/core/database/client.js', {
       create: async ({ data }) => { REQS.push({ ...data, createdAt: new Date() }); return data; },
       count: async ({ where }) => REQS.filter((r) => r.phone === where.phone && r.outcome === where.outcome).length,
     },
-    caseAttachment: { findMany: async () => [], updateMany: async () => ({ count: 0 }), count: async () => 0 },
+    caseAttachment: { findMany: async () => [], updateMany: async () => ({ count: 0 }), count: async () => 0, create: async ({ data }) => { ATTS.push(data); return { id: 'att' + ATTS.length, ...data }; }, update: async () => ({}) },
     travelLead: { groupBy: async () => [] },   // carrusel de viajes → primera del track
   },
 });
@@ -146,7 +147,7 @@ mock.module('../src/units/oxford-education/whatsapp.js', {
   namedExports: {
     sendTextMessage: async (to, text) => { SENT.push({ to, text }); },
     sendTemplateMessage: async (to, name, lang, params) => { TEMPLATES_SENT.push({ to, name, lang, params }); },
-    sendImageMessage: async () => {}, sendTemplateWithImage: async () => {}, uploadMedia: async () => 'm', downloadMedia: async () => null,
+    sendImageMessage: async () => {}, sendTemplateWithImage: async () => {}, uploadMedia: async () => 'm', downloadMedia: async () => ({ buffer: Buffer.from('img'), mimeType: 'image/jpeg' }),
     markMessageAsRead: async () => {},
   },
 });
@@ -455,10 +456,10 @@ assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.strictEqual(R
 ok('nombre completo tras una petición del LLM → consulta determinística (sin "déjame buscarte")');
 
 // 23. SEB: "código de salida" no dispara la consulta de código; el link de instalación de SEB no se reemplaza
-enEvento(); CHAT_REPLY = 'Hola, teacher. El código de salida es el que viene en las indicaciones. Instálalo desde https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA';
+enEvento(); CHAT_REPLY = 'Hola, teacher. El código de salida es el que viene en las indicaciones. Instálalo desde https://drive.google.com/drive/folders/1XFklDEbg2wvtBm-5j4pDEjzbifL_K0lZ y no desde https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA';
 await handleMessage(msg('¿Cuál es el código de salida de la pantalla roja de SEB?'), 'pnid');
 assert.ok(!SENT.at(-1).text.includes('nombre completo'), 'no pide nombre y correo');
-assert.ok(SENT.at(-1).text.includes('mega.nz/folder/zDYQxayZ'), 'conserva el link de SEB');
+assert.ok(SENT.at(-1).text.includes('drive.google.com/drive/folders/1XFklDEbg2wvtBm-5j4pDEjzbifL_K0lZ'), 'conserva el link de SEB');
 assert.ok(lastChat().systemPrompt.includes('Safe Exam Browser') && lastChat().systemPrompt.includes('horario asignado para tu cita'), 'base con SEB y Speaking nuevo');
 assert.ok(!lastChat().systemPrompt.includes('No se usa navegador'), 'sin la línea vieja de que no se usa SEB');
 ok('SEB: código de salida no es consulta de código, link de instalación permitido, base actualizada');
@@ -501,6 +502,30 @@ enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]';
 await handleMessage(msg('ayúdeme por favor'), 'pnid');
 assert.ok(!SENT.at(-1).text.startsWith('Hola, teacher. ¿Me cuentas tu duda'), SENT.at(-1).text);
 ok('"contraseña" pide el código, "No está, mi nombre es …" se busca, y nunca queda la respuesta genérica vacía');
+
+// 26. Mismo docente con un caso abierto → NO se duplica: se agrega como seguimiento (casos 7 y 8)
+enEvento(); const antes = CASES.length;
+CHAT_REPLY = 'Gracias, teacher. [ESCALAR|No aparezco en lista|Coordinación SECTI|Docente Ficticia Tres|df3@ejemplo.mx|Examen: Diagnóstico; CCT: 15EPR0003X; Municipio: Toluca]';
+await handleMessage(msg('no aparezco en la lista'), 'pnid');
+assert.strictEqual(CASES.length, antes + 1, 'primer caso sí se crea');
+const abierto = CASES.at(-1); abierto.status = 'atendiendo'; abierto.confirmedBy = 'Karen Méndez'; abierto.assignedKey = 'ev1'; WINDOW_OPEN = true; SENT.length = 0;
+CHAT_REPLY = 'Ya quedó. [ESCALAR|No aparezco en lista o no me llegó ningún correo|Coordinación SECTI|Docente Ficticia Tres|df3@ejemplo.mx|Mandó otra vez sus datos y una captura]';
+await handleMessage(msg('ya le mandé mis datos otra vez'), 'pnid');
+assert.strictEqual(CASES.length, antes + 1, 'no se abre un segundo caso');
+assert.ok(abierto.description.includes('Seguimiento') && abierto.description.includes('Mandó otra vez sus datos'), abierto.description);
+assert.ok(SENT.some((m) => m.text.includes('Agregué esta información a tu caso')), 'el docente sabe que se agregó a su caso');
+assert.ok(SENT.some((m) => m.text.startsWith(`Caso #${abierto.caseNumber}`) && m.text.includes('agregó información')), 'avisa a quien lo atiende');
+abierto.status = 'resuelto'; WINDOW_OPEN = false;
+CHAT_REPLY = 'Gracias. [ESCALAR|Problema técnico|Mesa de ayuda OXED|Docente Ficticia Tres|df3@ejemplo.mx|SEB no abre]';
+await handleMessage(msg('ahora SEB no abre'), 'pnid');
+assert.strictEqual(CASES.length, antes + 2, 'con el caso anterior resuelto, un problema nuevo sí abre caso');
+ok('caso abierto del mismo docente → seguimiento (no se duplica) y aviso a quien lo atiende; resuelto → caso nuevo');
+
+// 27. Capturas en modo evento se guardan (antes se perdían)
+enEvento(); ATTS.length = 0; CHAT_REPLY = 'Gracias por la captura, teacher.';
+await handleMessage({ from: '5215500000000', id: 'wamid.img', type: 'image', image: { id: 'media123' } }, 'pnid');
+assert.strictEqual(ATTS.length, 1); assert.strictEqual(ATTS[0].waMediaId, 'media123');
+ok('captura del docente en modo evento → se guarda para su caso');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');

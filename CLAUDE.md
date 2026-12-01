@@ -492,6 +492,10 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   que dio, estado del código —nunca el código—, examen, grupo, mensajes, último mensaje con códigos
   enmascarados, casos, estado, asesores avisados con la cadena y quién atendió). Se crea sola si no existe
   y agrega columnas nuevas al final; upsert en una sola escritura cada 60 s, también cuando cambia un caso.
+  Columna "Conversación completa": link a `/panel/lead/ox/<ticket>` (solo admin ve mensajes y capturas).
+- **Sin casos duplicados:** si la conversación ya tiene un caso del evento abierto, un nuevo [ESCALAR] se
+  agrega como "Seguimiento hh:mm" en ese caso (y se avisa a quien lo atiende si su ventana está abierta).
+- **Capturas** en modo evento se guardan (`case_attachments`) y le llegan a quien atiende el caso.
 
 **Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
 de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".

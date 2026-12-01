@@ -200,7 +200,7 @@ El Speaking es una videollamada de Zoom de cerca de 10 minutos con un evaluador 
 Safe Exam Browser (SEB)
 Fuente: "FAQ - SEB" (30-nov-2026) y recursos confirmados el 30-nov-2026. SEB aplica a los DOS exámenes:
 Diagnóstico y Certificación. Enlaces permitidos en esta sección: https://oxfordeducation.assessmentq.com/code,
-la carpeta de instalación https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA y estos 3 recursos:
+la carpeta de instalación https://drive.google.com/drive/folders/1XFklDEbg2wvtBm-5j4pDEjzbifL_K0lZ y estos 3 recursos:
 
 Recursos de Safe Exam Browser
   • Manual de instalación (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
@@ -222,7 +222,7 @@ Sí. Cuando el proceso requiere SEB, es necesario descargarlo e instalarlo previ
 Se debe utilizar el enlace de descarga e instrucciones compartido en el correo de indicaciones de la evaluación.
 4. ¿Dónde puedo encontrar los enlaces de descarga e instrucciones para instalar SEB?
 Puede consultar la carpeta de materiales de instalación en el siguiente enlace, donde encontrará los enlaces de descarga y recursos necesarios para instalar Safe Exam Browser:
-https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA
+https://drive.google.com/drive/folders/1XFklDEbg2wvtBm-5j4pDEjzbifL_K0lZ
 5. ¿Puedo utilizar Safe Exam Browser en una Chromebook?
 Revisa el manual de instalación (https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view) para ver los equipos compatibles. Si no puedes instalar SEB en tu equipo, se escala como problema técnico.
 6. ¿Debo abrir SEB después de instalarlo?
