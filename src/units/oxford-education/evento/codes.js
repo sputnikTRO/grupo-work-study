@@ -25,7 +25,8 @@ const FILLER = new Set(['MI', 'NOMBRE', 'COMPLETO', 'ES', 'SOY', 'CORREO', 'ELEC
   'PROFESORA', 'PROFESOR', 'GRACIAS', 'AQUI', 'ESTA', 'ESTE', 'SON', 'MIS', 'DATOS', 'PERO', 'NO', 'LLEGO', 'CODIGO', 'POR', 'FAVOR',
   'NECESITO', 'QUIERO', 'DAME', 'PASAME', 'MANDAME', 'ENVIAME', 'AYUDA', 'AYUDAS', 'PUEDES', 'PODRIAS', 'BUSCAR', 'BUSCA', 'REENVIAR', 'OLVIDE',
   'PERDI', 'TENGO', 'ENCUENTRO', 'ACCESO', 'EXAMEN', 'DIAGNOSTICO', 'CERTIFICACION', 'PARA', 'YA', 'HA', 'OTRA', 'VEZ', 'OIGA', 'OK', 'SI', 'MIO',
-  'CUAL', 'ES', 'REGISTRE', 'USE', 'PROFE', 'MISS', 'GMAIL', 'HOTMAIL', 'OUTLOOK', 'COM', 'MX']);
+  'CUAL', 'ES', 'REGISTRE', 'USE', 'PROFE', 'MISS', 'GMAIL', 'HOTMAIL', 'OUTLOOK', 'COM', 'MX',
+  'CONTRASENA', 'PASSWORD', 'CLAVE', 'USUARIO', 'O', 'ESTA', 'APARECE', 'APAREZCO', 'LISTA', 'ENTRAR']);
 
 const nameTokens = (n) => normName(n).split(' ').filter((w) => w && !FILLER.has(w));
 /** Llave de búsqueda: tokens ordenados (mismo cálculo para la lista y para lo que escribe el docente). */
@@ -72,9 +73,12 @@ export function parseNameEmail(text, expecting = false) {
   const email = m ? normEmail(m[0]) : null;
   let rest = m ? t.replace(m[0], ' ') : t;
   if (expecting) rest = rest.replace(INTRO, '');
+  // "No está, mi nombre es Rosa …": lo que sigue a "mi nombre es / me llamo" es el nombre, esté donde esté.
+  const dicho = /\b(?:mi nombre(?: completo)? es|me llamo)\b[\s:,]*(.+)$/i.exec(rest);
+  if (dicho) rest = dicho[1];
   const tokens = normName(rest).split(' ').filter((w) => w && !FILLER.has(w));
   // Una pregunta o frase NO es un nombre ("¿Qué va a evaluar el examen?").
-  const question = expecting ? /[?¿]/.test(rest) || INTERROGATIVAS_FUERTES.test(rest.trim()) : looksLikeQuestion(rest);
+  const question = dicho ? /[?¿]/.test(rest) : expecting ? /[?¿]/.test(rest) || INTERROGATIVAS_FUERTES.test(rest.trim()) : looksLikeQuestion(rest);
   const name = tokens.length >= 2 && tokens.length <= 10 && (email || !question) ? tokens.join(' ') : null;
   return { name, email };
 }
@@ -82,9 +86,11 @@ export function parseNameEmail(text, expecting = false) {
 /** ¿Pide su código? (sin LLM) */
 export function wantsCode(text) {
   const t = normName(text).toLowerCase();
-  // El "código de salida" de SEB (pantalla roja) no es el código de examen.
-  if (/salida|\bseb\b|pantalla roja|safe exam|desbloque/.test(t)) return false;
-  return /\bcodigo\b/.test(t) && /(no me llego|no me ha llegado|perdi|reenv|cual es|dame|necesito|no tengo|olvide|no encuentro|recuper|pasame|mandame|enviame|envien|mi codigo|buscar|consult)/.test(t);
+  // El "código de salida" / contraseña para salir de SEB (pantalla roja) no es el código de examen.
+  if (/salida|salir|\bseb\b|pantalla roja|safe exam|desbloque/.test(t)) return false;
+  // Muchos docentes le dicen "contraseña", "clave" o "password" al código.
+  const palabra = /\b(codigo|contrasena|password|clave)\b/.test(t);
+  return palabra && /(no me llego|no me ha llegado|perdi|reenv|cual es|dame|necesito|no tengo|olvide|no encuentro|recuper|pasame|mandame|enviame|envien|mi codigo|mi contrasena|mi clave|mi password|buscar|consult)/.test(t);
 }
 
 /** "1", "diagnóstico", "2", "certificación" → etiqueta de examen, o null. */
