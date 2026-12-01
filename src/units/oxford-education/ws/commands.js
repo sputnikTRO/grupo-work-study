@@ -64,6 +64,7 @@ async function run(contact, command, number, now, programas = ['ws']) {
   if (!c || !programas.includes(c.programa || 'ws')) return { reply: `No encontré el caso W&S #${number}.`, outcome: 'rechazado', detail: 'no existe' };
   // El contacto con la clave del programa del caso (ws# o ev#).
   contact = supportContactByPhone(contact.phone, configFor(c.programa).contacts) || contact;
+  if (c.status === 'duplicado') return { reply: `El caso #${number} es duplicado del #${c.duplicateOf}: atiende el #${c.duplicateOf} (ahí está toda la información).`, outcome: 'rechazado', detail: 'duplicado' };
 
   if (command === 'ATIENDO') {
     if (c.status === 'resuelto') return { reply: `El caso #${number} ya está resuelto.`, outcome: 'rechazado', detail: 'resuelto' };

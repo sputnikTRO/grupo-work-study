@@ -115,7 +115,7 @@ export function makePrismaDataSource(prisma, { excludePhones = [], schoolName = 
         });
         const edLeads = listos.length ? await tx.travelLead.findMany({ where: { ticketNumber: { in: listos.map((c) => c.ticketNumber).filter(Number.isInteger) } }, select: { id: true, ticketNumber: true, assignedAdvisor: true, contact: { select: { phone: true } } } }) : [];
         const edNotifs = edLeads.length ? await tx.advisorNotification.findMany({ where: { unit: 'travel', leadId: { in: edLeads.map((l) => l.id) } }, orderBy: { createdAt: 'asc' }, select: { leadId: true, createdAt: true } }) : [];
-        const wsCases = user?.role === 'admin' ? await tx.supportCase.findMany({ where: { status: { not: 'resuelto' } }, select: { status: true } }) : [];
+        const wsCases = user?.role === 'admin' ? await tx.supportCase.findMany({ where: { status: { notIn: ['resuelto', 'duplicado'] } }, select: { status: true } }) : [];
         return { leads, ctx, oxResp, listos, edLeads, edNotifs, wsCases };
       });
       const rows = filterRows(rowsFrom(data.leads, data.ctx, { schoolName, now }), { excludePhones, user });
@@ -131,6 +131,18 @@ export function makePrismaDataSource(prisma, { excludePhones = [], schoolName = 
       const oxResponseSeconds = data.oxResp.filter((x) => !isExcludedPhone(x.contact?.phone, excludePhones));
       const base = { rows, oxResponseSeconds, edListoSeconds, wsCases: data.wsCases };
       return { hoy: computeIndicators(base, { from: fromHoy }), semana: computeIndicators(base, { from: from7 }), at: now.toISOString() };
+    },
+
+    /**
+     * Una captura (bytes) para el panel. Solo admin y solo imágenes. null si no existe.
+     */
+    async attachment(id, user) {
+      if (user?.role !== 'admin') return null;
+      return readOnly(prisma, async (tx) => {
+        const a = await tx.caseAttachment.findUnique({ where: { id: String(id) }, select: { id: true, mimeType: true, data: true, supportCase: { select: { caseNumber: true } } } });
+        if (!a || !a.data || !/^image\/(jpeg|png|webp|gif)$/.test(a.mimeType)) return null;
+        return { mimeType: a.mimeType, data: Buffer.from(a.data), caseNumber: a.supportCase?.caseNumber ?? null };
+      });
     },
 
     /** Detalle de un prospecto. null si no existe o (asesora) no es suyo. */
@@ -160,12 +172,18 @@ export function makePrismaDataSource(prisma, { excludePhones = [], schoolName = 
         }
         let wsCases = [];
         if (isAdmin && bot === 'ox') {
-          const cases = await tx.supportCase.findMany({ where: { contactId: lead.contactId }, orderBy: { createdAt: 'desc' }, include: { attachments: { select: { mimeType: true, sizeBytes: true, forwardedTo: true, createdAt: true } } } });
+          const cases = await tx.supportCase.findMany({ where: { contactId: lead.contactId }, orderBy: { createdAt: 'desc' }, include: { attachments: { select: { id: true, mimeType: true, sizeBytes: true, forwardedTo: true, createdAt: true }, orderBy: { createdAt: 'asc' } } } });
           const wsCmds = cases.length ? await tx.advisorCommand.findMany({ where: { scope: 'caso_ws', ticketNumber: { in: cases.map((c) => c.caseNumber) } }, orderBy: { createdAt: 'asc' } }) : [];
           wsCases = cases.map((c) => ({ ...c, commands: wsCmds.filter((x) => x.ticketNumber === c.caseNumber) }));
         }
+        // Capturas que aún no se ligan a un caso (llegaron antes de escalar).
+        let looseAttachments = [];
+        if (isAdmin && bot === 'ox') {
+          const convs = await tx.conversation.findMany({ where: { contactId: lead.contactId, unit }, select: { id: true } });
+          looseAttachments = await tx.caseAttachment.findMany({ where: { conversationId: { in: convs.map((c) => c.id) }, caseId: null }, orderBy: { createdAt: 'asc' }, select: { id: true, mimeType: true, sizeBytes: true, createdAt: true } });
+        }
         const leadFields = isAdmin ? lead : { ...lead, travelerName: undefined, travelerAge: undefined, contact: undefined };
-        return { bot, row, lead: leadFields, notifications, commands, attempts: bot === 'ox' ? lead.advisorAttempts || [] : [], messages, moreBefore, wsCases };
+        return { bot, row, lead: leadFields, notifications, commands, attempts: bot === 'ox' ? lead.advisorAttempts || [] : [], messages, moreBefore, wsCases, looseAttachments };
       });
     },
   };

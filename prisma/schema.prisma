@@ -203,6 +203,8 @@ model SupportCase {
   slaDueAt       DateTime? @map("sla_due_at")
   confirmedAt    DateTime? @map("confirmed_at")
   confirmedBy    String?   @map("confirmed_by")
+  // status 'duplicado': caso repetido del mismo docente; su información se agregó a este caso.
+  duplicateOf    Int?      @map("duplicate_of")
   resolvedAt     DateTime? @map("resolved_at")
   triedKeys      String[]  @default([]) @map("tried_keys")
   attempts       Json      @default("[]")

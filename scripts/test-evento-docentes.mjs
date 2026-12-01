@@ -97,4 +97,9 @@ m._resetDocentesForTests(); SHEET[0] = H.slice(0, 14); CALLS.length = 0;
 await m.syncDocentes(t(50));
 assert.deepStrictEqual(SHEET[0], H); assert.ok(CALLS.some((c) => c[0] === 'update' && /A1:Q1/.test(c[1])));
 ok('pestaña ya creada: agrega las columnas nuevas al final sin mover las existentes');
+const dupRec = m.docenteToRecord({ conv: { id: 'dddddddd-4', metadata: { evento: { activo: true } }, flowNode: 'evento' }, cases: [
+  { caseNumber: 7, stage: 'No aparezco en lista', status: 'resuelto', confirmedBy: 'Asesora Uno', confirmedAt: t(1), resolvedAt: t(9), attempts: [] },
+  { caseNumber: 8, stage: 'No aparezco en lista', status: 'duplicado', duplicateOf: 7, attempts: [] }] });
+assert.ok(dupRec['Casos escalados'].includes('#8 No aparezco en lista (duplicado de #7)') && dupRec['Atendió'].includes('#8 — · duplicado de #7'), JSON.stringify(dupRec));
+ok('docente con caso duplicado: se marca "duplicado de #N"');
 console.log(`\nTODAS las verificaciones de la pestaña Docentes pasaron ✅ (${pass})`);

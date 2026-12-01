@@ -73,7 +73,7 @@ export function caseToRecord(c, attachments = 0) {
     'Descripción': txt(c.description),
     Capturas: String(attachments),
     'Asesor/a asignado/a': txt(c.confirmedBy || c.assignedName),
-    Estado: txt(STATUS_LABEL[c.status] || c.status),
+    Estado: txt(c.status === 'duplicado' ? `Duplicado de #${c.duplicateOf}` : STATUS_LABEL[c.status] || c.status),
     'Hora ATIENDO': txt(cdmx(c.confirmedAt)),
     'Hora LISTO': txt(cdmx(c.resolvedAt)),
     Reasignaciones: txt(chainSummary(c)),

@@ -107,3 +107,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .msg { max-width: 95%; }
 }
 @media (prefers-reduced-motion: reduce) { .leads tr.flash td { transition: none; } }
+
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.thumbs a { display: block; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.thumb { display: block; width: 96px; height: 96px; object-fit: cover; }

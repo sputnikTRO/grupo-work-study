@@ -75,5 +75,7 @@ assert.strictEqual(m.chainSummary({ confirmedBy: 'Julio Gerner', confirmedAt: '2
 assert.strictEqual(m.chainSummary({ attempts: [] }), '0');
 ok('Reasignaciones con recorrido: a quién se avisó, a qué hora y quién respondió');
 
+assert.strictEqual(m.caseToRecord(caso(8, { status: 'duplicado', duplicateOf: 7 })).Estado, "'Duplicado de #7");
+ok('caso duplicado: Estado "Duplicado de #N"');
 console.log(`\nTODAS las verificaciones de la hoja pasaron ✅ (${pass})`);
 process.exit(0);

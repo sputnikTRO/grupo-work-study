@@ -221,14 +221,19 @@
       chain.replaceChildren(...(items.length ? items : [el('li', { class: 'muted', text: 'Sin avisos registrados (el rastro existe desde el 11-nov).' })]));
       $('commands').replaceChildren(...(d.commands.length ? d.commands.map((c) => el('li', {}, `${fmtDT(c.createdAt)} · `, el('b', { text: c.advisorName }), `: ${c.command} → ${c.outcome}${c.detail ? ` (${c.detail})` : ''}`)) : [el('li', { class: 'muted', text: 'Ninguno todavía.' })]));
 
-      if (d.wsCases && d.wsCases.length) {
+      // Miniaturas clicables: la imagen se sirve con la sesión (solo admin) y abre en otra pestaña.
+      const thumbs = (atts) => (atts && atts.length ? el('div', { class: 'thumbs' }, atts.map((a) => el('a', { href: `/panel/api/attachment/${a.id}`, target: '_blank', rel: 'noopener', title: `Captura · ${fmtDT(a.createdAt)}` },
+        el('img', { src: `/panel/api/attachment/${a.id}`, alt: `Captura ${fmtDT(a.createdAt)}`, loading: 'lazy', class: 'thumb' })))) : null);
+      const loose = d.looseAttachments || [];
+      if ((d.wsCases && d.wsCases.length) || loose.length) {
         $('ws-card').hidden = false;
-        $('ws').replaceChildren(...d.wsCases.map((c) => el('div', { class: 'ws-case' },
-          el('p', {}, el('b', { text: `Caso #${c.caseNumber}` }), ` · ${c.status.replace('_', ' ')} · ${c.confirmedBy || c.assignedName || '—'}`),
+        $('ws').replaceChildren(...(d.wsCases || []).map((c) => el('div', { class: 'ws-case' },
+          el('p', {}, el('b', { text: `Caso #${c.caseNumber}` }), ` · ${c.status === 'duplicado' && c.duplicateOf ? `duplicado de #${c.duplicateOf}` : c.status.replace('_', ' ')} · ${c.confirmedBy || c.assignedName || '—'}`),
           el('p', { class: 'muted', text: `${c.stage} · ${c.email} · capturas: ${c.attachments.length}` }),
+          thumbs(c.attachments),
           el('p', { text: c.description }),
           el('ol', { class: 'chain' }, c.commands.map((x) => el('li', {}, `${fmtDT(x.createdAt)} · ${x.advisorName}: ${x.command} → ${x.outcome}`))),
-        )));
+        )), ...(loose.length ? [el('div', { class: 'ws-case' }, el('p', { class: 'muted', text: `Capturas sin caso todavía: ${loose.length}` }), thumbs(loose))] : []));
       }
 
       const box = $('messages');

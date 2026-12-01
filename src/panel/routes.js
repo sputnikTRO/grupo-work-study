@@ -177,6 +177,17 @@ export async function registerPanel(fastify, { db, redis = null, dataSource, now
       return sendJsonWithEtag(request, reply, { ...data, me: { name: request.panelUser.name, role: request.panelUser.role } });
     });
 
+    // Captura de un caso: imagen servida solo con sesión de admin (nunca pública ni en caché).
+    scope.get('/api/attachment/:id', async (request, reply) => {
+      const { id } = request.params;
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !dataSource.attachment) return reply.code(404).send({ error: 'No encontrado.' });
+      const a = await dataSource.attachment(id, request.panelUser);
+      if (!a) return reply.code(404).send({ error: 'No encontrado.' });
+      await logAccess(db, { user: request.panelUser, action: 'view_attachment', detail: a.caseNumber ? `caso #${a.caseNumber}` : 'sin caso', ...meta(request) });
+      reply.header('Content-Disposition', 'inline');
+      return reply.type(a.mimeType).send(a.data);
+    });
+
     scope.get('/api/lead/:bot/:ticket', async (request, reply) => {
       const { bot, ticket } = request.params;
       if (!['ox', 'ed'].includes(bot) || !/^\d+$/.test(ticket)) return reply.code(404).send({ error: 'No encontrado.' });
