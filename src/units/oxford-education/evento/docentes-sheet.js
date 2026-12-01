@@ -18,8 +18,10 @@ export const DOCENTES_TAB = 'Docentes';
 export const DOCENTES_HEADERS = [
   'ID', 'Primer mensaje (CDMX)', 'Último mensaje (CDMX)', 'Teléfono (últimos 4)', 'Nombre que dio', 'Código',
   'Examen', 'Grupo', 'Consultas de código', 'Mensajes del docente', 'Último mensaje del docente', 'Casos escalados',
-  'Estado', 'Última actualización', 'Asesores avisados', 'Atendió',
+  'Estado', 'Última actualización', 'Asesores avisados', 'Atendió', 'Conversación completa',
 ];
+// El panel (solo admin) muestra la conversación completa y las capturas del caso.
+export const PANEL_BASE = process.env.PANEL_PUBLIC_URL || 'https://grupo-work-study-production.up.railway.app/panel';
 const CASE_STATUS = { pendiente_aviso: 'pendiente de aviso', asignado: 'esperando ATIENDO', atendiendo: 'atendiendo', sin_confirmar: 'nadie respondió', resuelto: 'resuelto' };
 const hhmm = (d) => (d ? cdmx(d).slice(11) : '');
 const many = (cases, f) => cases.map((c) => (cases.length > 1 ? `#${c.caseNumber} ${f(c)}` : f(c))).join(' · ');
@@ -48,7 +50,7 @@ const OUTCOME = {
  * Conversación → { encabezado: valor }.
  * @param {object} d { conv, phone, inbound: {count, first, last, lastText}, requests[], cases[], participants: Map }
  */
-export function docenteToRecord({ conv, phone, inbound = {}, requests = [], cases = [], participants = new Map() }) {
+export function docenteToRecord({ conv, phone, inbound = {}, requests = [], cases = [], participants = new Map(), ticket = null }) {
   const digits = String(phone || '').replace(/\D/g, '');
   const reqs = [...requests].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   const entregados = reqs.filter((r) => r.outcome === 'entregado');
@@ -75,6 +77,7 @@ export function docenteToRecord({ conv, phone, inbound = {}, requests = [], case
     'Última actualización': txt(cdmx(new Date())),
     'Asesores avisados': txt(many(cases, chainSummary)),
     'Atendió': txt(many(cases, atendio)),
+    'Conversación completa': ticket ? txt(`${PANEL_BASE}/lead/ox/${ticket}`) : '',
   };
 }
 
@@ -151,6 +154,8 @@ export async function syncDocentes(now = new Date()) {
     const parts = partIds.length ? await prisma.eventParticipant.findMany({ where: { id: { in: partIds } }, select: { id: true, group: true, exam: true } }) : [];
     const participants = new Map(parts.map((p) => [p.id, p]));
     const inbBy = new Map(inb.map((x) => [x.conversationId, x]));
+    const leads = await prisma.oxfordLead.findMany({ where: { contactId: { in: [...new Set(convs.map((c) => c.contactId).filter(Boolean))] } }, select: { contactId: true, ticketNumber: true }, orderBy: { createdAt: 'desc' } }).catch(() => []);
+    const ticketBy = new Map(); for (const l of leads) if (!ticketBy.has(l.contactId)) ticketBy.set(l.contactId, l.ticketNumber);
     const textBy = new Map(ids.map((cid, i) => [cid, lastTexts[i]?.content]));
 
     const { id, headers } = state;
@@ -167,7 +172,7 @@ export async function syncDocentes(now = new Date()) {
       const rec = docenteToRecord({
         conv, phone: conv.contact?.phone,
         inbound: { count: g?._count?._all ?? 0, first: g?._min?.createdAt, last: g?._max?.createdAt, lastText: textBy.get(conv.id) },
-        requests: reqs.filter((r) => r.conversationId === conv.id), cases: cases.filter((c) => c.conversationId === conv.id), participants,
+        requests: reqs.filter((r) => r.conversationId === conv.id), cases: cases.filter((c) => c.conversationId === conv.id), participants, ticket: ticketBy.get(conv.contactId),
       });
       const row = headers.map((h) => rec[h] ?? '');
       const r = rowOf.get(rec.ID);

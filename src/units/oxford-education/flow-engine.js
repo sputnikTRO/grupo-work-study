@@ -94,7 +94,7 @@ export async function tryDeterministicFlow(params, { skipWs = false } = {}) {
   // Evento Edomex (OXED_EVENT_ENABLED): docentes SECTI → modo evento aislado,
   // sin handoff comercial. Con el flag apagado no hace nada.
   if (!skipWs) {
-    const ev = await handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h: wsHelpers() });
+    const ev = await handleEventTurn({ text, ctx, graph, currentFlowNode, menuKeyword, h: wsHelpers(), content });
     if (ev?.restart) return tryDeterministicFlow({ ...params, conv }, { skipWs });
     if (ev) return ev;
   }
