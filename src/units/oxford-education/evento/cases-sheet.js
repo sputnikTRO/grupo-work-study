@@ -152,11 +152,23 @@ export async function syncEventCases(now = new Date()) {
 }
 
 let timer = null;
+let running = false;
+/** Casos y luego la pestaña "Docentes" (todos los que escriben), una pasada a la vez. */
+async function tick() {
+  if (running) return;
+  running = true;
+  try {
+    await syncEventCases();
+    const { syncDocentes } = await import('./docentes-sheet.js');
+    await syncDocentes();
+  } finally { running = false; }
+}
+
 export function startEventCasesSheetJob() {
   if (timer) return;
-  checkEventCasesSheet().then(() => syncEventCases());
-  timer = setInterval(() => { syncEventCases(); }, 60 * 1000);
-  log().info('Espejo de casos del evento a la hoja: cada 60 s');
+  checkEventCasesSheet().then(() => tick());
+  timer = setInterval(() => { tick(); }, 60 * 1000);
+  log().info('Espejo de casos y docentes del evento a la hoja: cada 60 s');
 }
 export function stopEventCasesSheetJob() { if (timer) { clearInterval(timer); timer = null; } }
 export function _resetForTests() { state = null; lastSync = null; }

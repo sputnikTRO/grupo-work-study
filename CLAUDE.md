@@ -487,6 +487,10 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   (`OXED_EVENT_CASES_SHEET_ID`). Upsert por número de caso cada 60 s, columnas por nombre de encabezado,
   fechas CDMX `2026-11-30 17:05`, teléfono solo últimos 4. Nunca códigos ni la lista. La fuente de
   verdad es la DB; si Sheets falla, el bot sigue y queda en el log. Al arrancar verifica acceso y encabezados.
+- **Pestaña "Docentes"** (`evento/docentes-sheet.js`, misma hoja): una fila por cada docente que entró a
+  modo evento, se escale o no (ID de conversación, primer/último mensaje, últimos 4 del teléfono, nombre
+  que dio, estado del código —nunca el código—, examen, grupo, mensajes, último mensaje con códigos
+  enmascarados, casos, estado). Se crea sola si no existe; upsert en una sola escritura cada 60 s.
 
 **Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
 de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".
