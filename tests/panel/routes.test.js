@@ -158,3 +158,51 @@ test('captura: una asesora no la puede abrir', async () => {
   const cookie = cookieOf(await login(app));
   assert.equal((await app.inject({ method: 'GET', url: '/panel/api/attachment/11111111-1111-1111-1111-111111111111', headers: { cookie } })).statusCode, 404);
 });
+
+// ── Conversación compartida por link firmado (sin login) ─────────────────────
+import { sharedPath } from '../../src/panel/shared.js';
+const SECRET = 'llave-de-prueba';
+const CONV = '33333333-3333-3333-3333-333333333333';
+const OTRA = '44444444-4444-4444-4444-444444444444';
+const ATT = '55555555-5555-5555-5555-555555555555';
+async function setupShared(linkSecret = SECRET) {
+  const db = fakeDb();
+  const dataSource = {
+    list: async () => ({ rows: [] }), summary: async () => ({}), detail: async () => null,
+    sharedConversation: async (id) => (id === CONV ? { conversationId: CONV, phoneLast4: '1234', messages: [{ direction: 'inbound', senderType: 'user', contentType: 'text', content: '<b>hola</b> no me llegó', createdAt: new Date() }], cases: [{ caseNumber: 9, status: 'atendiendo', confirmedBy: 'Asesora Uno', stage: 'No aparezco en lista', description: 'CCT 15EPR0001X', createdAt: new Date(), attachments: [{ id: ATT, createdAt: new Date() }] }], loose: [], more: false } : null),
+    sharedAttachment: async (convId, id) => (convId === CONV && id === ATT ? { mimeType: 'image/png', data: Buffer.from([0x89, 0x50]) } : null),
+  };
+  const app = Fastify();
+  await registerPanel(app, { db, dataSource, linkSecret });
+  await app.ready();
+  return { app, db };
+}
+
+test('link firmado: abre SOLO esa conversación sin login, con capturas, escapando HTML y registrando el acceso', async () => {
+  const { app, db } = await setupShared();
+  const r = await app.inject({ method: 'GET', url: `/panel/${sharedPath(CONV, SECRET)}` });
+  assert.equal(r.statusCode, 200);
+  assert.match(r.body, /Caso #9/); assert.match(r.body, /…1234/);
+  assert.ok(r.body.includes('&lt;b&gt;hola&lt;/b&gt;') && !r.body.includes('<b>hola</b>'), 'escapa el texto del docente');
+  assert.ok(r.body.includes(`/panel/${sharedPath(CONV, SECRET)}/a/${ATT}`), 'miniatura con link firmado');
+  assert.ok(!/<script/.test(r.body), 'sin scripts');
+  assert.equal(r.headers['cache-control'], 'no-store'); assert.match(r.headers['x-robots-tag'], /noindex/);
+  assert.deepEqual(db.log.filter((l) => l.action === 'view_shared').map((l) => l.detail), ['conv 33333333']);
+  const img = await app.inject({ method: 'GET', url: `/panel/${sharedPath(CONV, SECRET)}/a/${ATT}` });
+  assert.equal(img.statusCode, 200); assert.equal(img.headers['content-type'], 'image/png');
+});
+
+test('link firmado: firma de otra conversación, firma alterada, conversación no del evento o sin llave → 404', async () => {
+  const { app } = await setupShared();
+  const sigConv = sharedPath(CONV, SECRET).split('/')[2];
+  assert.equal((await app.inject({ method: 'GET', url: `/panel/c/${OTRA}/${sigConv}` })).statusCode, 404, 'no se cambia el id');
+  assert.equal((await app.inject({ method: 'GET', url: `/panel/c/${CONV}/${sigConv.slice(0, -1)}A` })).statusCode, 404, 'firma alterada');
+  assert.equal((await app.inject({ method: 'GET', url: `/panel/${sharedPath(OTRA, SECRET)}` })).statusCode, 404, 'firmada pero no es del evento');
+  assert.equal((await app.inject({ method: 'GET', url: `/panel/${sharedPath(CONV, 'otra-llave')}` })).statusCode, 404, 'llave distinta (rotada)');
+  assert.equal((await app.inject({ method: 'GET', url: `/panel/${sharedPath(CONV, SECRET)}/a/66666666-6666-6666-6666-666666666666` })).statusCode, 404, 'captura de otra conversación');
+  // el resto del panel sigue con login
+  assert.equal((await app.inject({ method: 'GET', url: '/panel/api/leads' })).statusCode, 401);
+  assert.equal((await app.inject({ method: 'GET', url: '/panel/lead/ox/1' })).statusCode, 302);
+  const { app: sin } = await setupShared(null);
+  assert.equal((await sin.inject({ method: 'GET', url: `/panel/${sharedPath(CONV, SECRET)}` })).statusCode, 404, 'sin PANEL_LINK_SECRET no hay links');
+});

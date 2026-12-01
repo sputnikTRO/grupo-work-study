@@ -102,6 +102,8 @@ export const env = {
   OXED_ADVISOR_SLA_HOURS: optionalEnv('OXED_ADVISOR_SLA_HOURS', '1-5 09:00-19:00; 6 09:00-14:00'),
 
   // Panel: teléfonos que se excluyen por default de la lista e indicadores (comparación por últimos 10 dígitos).
+  // Llave de los links de conversación sin login (/panel/c/…). Vacía = links apagados.
+  PANEL_LINK_SECRET: optionalEnv('PANEL_LINK_SECRET', ''),
   PANEL_EXCLUDE_PHONES: optionalEnv('PANEL_EXCLUDE_PHONES', '5535305000').split(',').map((x) => x.trim()).filter(Boolean),
 
   // Token de las rutas /admin/* (Authorization: Bearer …). Vacío = rutas cerradas.

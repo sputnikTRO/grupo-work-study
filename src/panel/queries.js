@@ -134,6 +134,30 @@ export function makePrismaDataSource(prisma, { excludePhones = [], schoolName = 
     },
 
     /**
+     * Conversación compartida por link firmado (sin login). SOLO conversaciones que
+     * entraron a modo evento; cualquier otra → null (404).
+     */
+    async sharedConversation(id) {
+      return readOnly(prisma, async (tx) => {
+        const conv = await tx.conversation.findUnique({ where: { id: String(id) }, select: { id: true, unit: true, metadata: true, contact: { select: { phone: true } } } });
+        if (!conv || conv.unit !== 'oxford_education' || !conv.metadata?.evento) return null;
+        const batch = await tx.message.findMany({ where: { conversationId: conv.id }, orderBy: { createdAt: 'desc' }, take: 301, select: { direction: true, senderType: true, contentType: true, content: true, createdAt: true } });
+        const cases = await tx.supportCase.findMany({ where: { conversationId: conv.id, programa: 'evento_edomex' }, orderBy: { caseNumber: 'asc' }, include: { attachments: { select: { id: true, createdAt: true }, orderBy: { createdAt: 'asc' } } } });
+        const loose = await tx.caseAttachment.findMany({ where: { conversationId: conv.id, caseId: null }, orderBy: { createdAt: 'asc' }, select: { id: true, createdAt: true } });
+        return { conversationId: conv.id, phoneLast4: String(conv.contact?.phone || '').replace(/\D/g, '').slice(-4), messages: batch.slice(0, 300).reverse(), more: batch.length > 300, cases, loose };
+      });
+    },
+
+    /** Captura de una conversación compartida: solo si pertenece a ESA conversación. */
+    async sharedAttachment(conversationId, id) {
+      return readOnly(prisma, async (tx) => {
+        const a = await tx.caseAttachment.findUnique({ where: { id: String(id) }, select: { conversationId: true, mimeType: true, data: true } });
+        if (!a || a.conversationId !== conversationId || !a.data || !/^image\/(jpeg|png|webp|gif)$/.test(a.mimeType)) return null;
+        return { mimeType: a.mimeType, data: Buffer.from(a.data) };
+      });
+    },
+
+    /**
      * Una captura (bytes) para el panel. Solo admin y solo imágenes. null si no existe.
      */
     async attachment(id, user) {

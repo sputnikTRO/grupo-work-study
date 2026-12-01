@@ -13,6 +13,7 @@ import { env } from '../../../config/env.js';
 import logger from '../../../utils/logger.js';
 import { cdmx, chainSummary } from './cases-sheet.js';
 import { examLabel } from './codes.js';
+import { sharedPath } from '../../../panel/shared.js';
 
 export const DOCENTES_TAB = 'Docentes';
 export const DOCENTES_HEADERS = [
@@ -50,7 +51,7 @@ const OUTCOME = {
  * Conversación → { encabezado: valor }.
  * @param {object} d { conv, phone, inbound: {count, first, last, lastText}, requests[], cases[], participants: Map }
  */
-export function docenteToRecord({ conv, phone, inbound = {}, requests = [], cases = [], participants = new Map(), ticket = null }) {
+export function docenteToRecord({ conv, phone, inbound = {}, requests = [], cases = [], participants = new Map(), ticket = null, linkSecret = env.PANEL_LINK_SECRET }) {
   const digits = String(phone || '').replace(/\D/g, '');
   const reqs = [...requests].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   const entregados = reqs.filter((r) => r.outcome === 'entregado');
@@ -77,7 +78,8 @@ export function docenteToRecord({ conv, phone, inbound = {}, requests = [], case
     'Última actualización': txt(cdmx(new Date())),
     'Asesores avisados': txt(many(cases, chainSummary)),
     'Atendió': txt(many(cases, atendio)),
-    'Conversación completa': ticket ? txt(`${PANEL_BASE}/lead/ox/${ticket}`) : '',
+    // Link firmado sin login (solo esta conversación); sin llave, el del panel con login.
+    'Conversación completa': sharedPath(conv.id, linkSecret) ? txt(`${PANEL_BASE}/${sharedPath(conv.id, linkSecret)}`) : ticket ? txt(`${PANEL_BASE}/lead/ox/${ticket}`) : '',
   };
 }
 

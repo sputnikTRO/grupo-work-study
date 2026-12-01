@@ -102,4 +102,7 @@ const dupRec = m.docenteToRecord({ conv: { id: 'dddddddd-4', metadata: { evento:
   { caseNumber: 8, stage: 'No aparezco en lista', status: 'duplicado', duplicateOf: 7, attempts: [] }] });
 assert.ok(dupRec['Casos escalados'].includes('#8 No aparezco en lista (duplicado de #7)') && dupRec['Atendió'].includes('#8 — · duplicado de #7'), JSON.stringify(dupRec));
 ok('docente con caso duplicado: se marca "duplicado de #N"');
+const conLlave = m.docenteToRecord({ conv: { id: '33333333-3333-3333-3333-333333333333', metadata: { evento: {} } }, ticket: 41, linkSecret: 'llave' });
+assert.match(conLlave['Conversación completa'], /^'https:\/\/grupo-work-study-production\.up\.railway\.app\/panel\/c\/33333333-3333-3333-3333-333333333333\/[A-Za-z0-9_-]{43}$/);
+ok('con PANEL_LINK_SECRET: link firmado sin login a esa conversación');
 console.log(`\nTODAS las verificaciones de la pestaña Docentes pasaron ✅ (${pass})`);
