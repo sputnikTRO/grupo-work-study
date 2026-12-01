@@ -492,7 +492,10 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   que dio, estado del código —nunca el código—, examen, grupo, mensajes, último mensaje con códigos
   enmascarados, casos, estado, asesores avisados con la cadena y quién atendió). Se crea sola si no existe
   y agrega columnas nuevas al final; upsert en una sola escritura cada 60 s, también cuando cambia un caso.
-  Columna "Conversación completa": link a `/panel/lead/ox/<ticket>` (solo admin ve mensajes y capturas).
+  Columna "Conversación completa": link firmado SIN login `/panel/c/<conversación>/<firma>` (`src/panel/shared.js`)
+  que abre solo esa conversación del evento (mensajes, casos, capturas); firma HMAC con `PANEL_LINK_SECRET`.
+  Cambiar esa variable invalida todos los links (la hoja se reescribe al reiniciar). Sin la variable, el link
+  es `/panel/lead/ox/<ticket>` con login. El resto del panel sigue con login.
 - **Sin casos duplicados:** si la conversación ya tiene un caso del evento abierto, un nuevo [ESCALAR] se
   agrega como "Seguimiento hh:mm" en ese caso (y se avisa a quien lo atiende si su ventana está abierta).
 - **Capturas** en modo evento se guardan (`case_attachments`) y le llegan a quien atiende el caso. En el panel (admin)

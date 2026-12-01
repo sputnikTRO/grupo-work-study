@@ -142,6 +142,7 @@ await registerPanel(fastify, {
   db: prisma,
   redis: redis.getClient(),
   dataSource: makePrismaDataSource(prisma, { excludePhones: env.PANEL_EXCLUDE_PHONES }),
+    linkSecret: env.PANEL_LINK_SECRET || null,
 });
 
 // Graceful shutdown

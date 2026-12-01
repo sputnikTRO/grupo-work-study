@@ -10,6 +10,7 @@
  *
  * Las dependencias se inyectan (db, redis, dataSource) para probar sin base.
  */
+import { registerShared } from './shared.js';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,8 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 // Hash de relleno: cuando el correo no existe se verifica igual, para no revelar por tiempo si existe.
 const DUMMY_HASH = 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$' + Buffer.alloc(64).toString('base64');
 
-const isPublic = (method, path) => (path === '/panel/login' && (method === 'GET' || method === 'POST')) || path.startsWith('/panel/assets/');
+// /panel/c/… = conversación compartida por link firmado (sin login; ver shared.js).
+const isPublic = (method, path) => (path === '/panel/login' && (method === 'GET' || method === 'POST')) || path.startsWith('/panel/assets/') || (method === 'GET' && path.startsWith('/panel/c/'));
 const isApi = (path) => path.startsWith('/panel/api/');
 
 function parseFilters(q = {}) {
@@ -61,7 +63,7 @@ function sendJsonWithEtag(request, reply, payload) {
  * @param {import('fastify').FastifyInstance} fastify
  * @param {Object} deps - { db, redis, dataSource, now }
  */
-export async function registerPanel(fastify, { db, redis = null, dataSource, now = () => new Date() }) {
+export async function registerPanel(fastify, { db, redis = null, dataSource, now = () => new Date(), linkSecret = null }) {
   const limiter = makeRateLimiter(redis);
   const assets = Object.fromEntries(Object.entries(ASSETS).map(([k, v]) => [k, { body: fs.readFileSync(fileURLToPath(v.file)), type: v.type }]));
 
@@ -176,6 +178,8 @@ export async function registerPanel(fastify, { db, redis = null, dataSource, now
       const data = await dataSource.list(filters, request.panelUser, now());
       return sendJsonWithEtag(request, reply, { ...data, me: { name: request.panelUser.name, role: request.panelUser.role } });
     });
+
+    registerShared(scope, { db, dataSource, secret: linkSecret, logAccess });
 
     // Captura de un caso: imagen servida solo con sesión de admin (nunca pública ni en caché).
     scope.get('/api/attachment/:id', async (request, reply) => {
