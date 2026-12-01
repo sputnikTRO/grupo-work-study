@@ -463,6 +463,25 @@ assert.ok(lastChat().systemPrompt.includes('Safe Exam Browser') && lastChat().sy
 assert.ok(!lastChat().systemPrompt.includes('No se usa navegador'), 'sin la línea vieja de que no se usa SEB');
 ok('SEB: código de salida no es consulta de código, link de instalación permitido, base actualizada');
 
+// 24. Recursos de SEB (aplica a Diagnóstico y Certificación)
+const SEB3 = ['https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view', 'https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view', 'https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view'];
+reset(); DB_CONV.flowNode = null; DB_CONV.metadata = {};
+CHAT_REPLY = `Hola, teacher. Manual: ${SEB3[0]} · Video de instalación: ${SEB3[1]} · ¿Cómo funciona SEB?: ${SEB3[2]} · otro: https://drive.google.com/file/d/INVENTADO/view`;
+await handleMessage(msg('¿Dónde está el manual para instalar el navegador seguro?'), 'pnid');
+assert.strictEqual(DB_CONV.flowNode, 'evento', '"instalar"/"navegador seguro" entran a modo evento');
+for (const u of SEB3) assert.ok(SENT.at(-1).text.includes(u), 'conserva ' + u);
+assert.ok(!SENT.at(-1).text.includes('INVENTADO'), 'reemplaza links de Drive no permitidos');
+const sp = lastChat().systemPrompt;
+for (const u of SEB3) assert.ok(sp.includes(u), 'prompt con ' + u);
+const spSinRegla = sp.replace('Nunca digas que no se usa SEB ni que basta con Google Chrome.', '');
+assert.ok(/DOS exámenes/.test(sp) && !/no se usa (navegador seguro|safe exam|seb)/i.test(spSinRegla) && !/basta con (google )?chrome/i.test(spSinRegla), 'nunca "no se usa SEB"');
+assert.ok(!/Chromebook +No\./.test(sp) && !/Tableta +Sí/.test(sp), 'sin afirmar compatibilidad de tableta/Chromebook');
+ok('SEB: "navegador seguro"/"instalar" entran al evento, se conservan los 3 links, prompt sin "no se usa SEB"');
+const { codeMessage } = await import('../src/units/oxford-education/evento/codes.js');
+const cm = codeMessage({ code: 'ZZZ-999-ZZZ', exam: 'DIAGNOSTIC' });
+assert.ok(cm.indexOf('Safe Exam Browser') < cm.indexOf('assessmentq.com/code') && cm.includes(SEB3[0]) && cm.includes(SEB3[1]), cm);
+ok('mensaje del código: paso de instalar SEB con manual y video antes de entrar');
+
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
 ENV.OXED_EVENT_ENABLED = false;

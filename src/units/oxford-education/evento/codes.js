@@ -8,6 +8,7 @@
  * Nunca escribe el código en logs ni en la bitácora (event_code_requests).
  */
 import prisma from '../../../core/database/client.js';
+import { SEB_MANUAL, SEB_VIDEO_INSTALACION } from './prompt.js';
 
 export const MAX_FALLIDOS_HORA = 3;
 export const MAX_INTENTOS_NOMBRE = 2;
@@ -142,10 +143,12 @@ export const examLabel = (e) => EXAM_LABEL[String(e || '').toUpperCase()] || e |
 export function codeMessage(row) {
   const exam = row.exam ? ` del examen ${examLabel(row.exam)}` : '';
   return `Hola, teacher. Tu código${exam} es: *${row.code}*\n\n`
-    + `1. Abre ${EVENT_LINK} en Google Chrome.\n`
-    + '2. Escribe el código tal como viene (formato ABC-123-XYZ) y da clic en "Continuar".\n'
-    + '3. Si aparece "¿Tiene una cuenta? Acceder", ignóralo: entras solo con tu código.\n\n'
-    + 'Tips: cuida 0/O, 1/I, 5/S y 8/B; escríbelo a mano en lugar de copiar y pegar; si falla, refresca la página o prueba otro navegador. '
+    + '1. Antes de entrar, instala Safe Exam Browser (SEB) siguiendo el manual o el video de instalación:\n'
+    + `   Manual (PDF): ${SEB_MANUAL}\n   Video: ${SEB_VIDEO_INSTALACION}\n`
+    + `2. Abre ${EVENT_LINK} en Google Chrome.\n`
+    + '3. Escribe el código tal como viene (formato ABC-123-XYZ), da clic en "Continuar" y sigue las instrucciones en pantalla.\n'
+    + '4. Si aparece "¿Tiene una cuenta? Acceder", ignóralo: entras solo con tu código.\n\n'
+    + 'Tips: cuida 0/O, 1/I, 5/S y 8/B; escríbelo a mano en lugar de copiar y pegar; si falla, refresca la página. '
     + 'El código solo funciona dentro de las fechas de tu correo. ¿Te ayudo con algo más?';
 }
 

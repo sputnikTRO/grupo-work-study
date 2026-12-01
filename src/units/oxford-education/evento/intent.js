@@ -11,7 +11,7 @@ const STRONG = [
   /no puedo (entrar|ingresar|acceder)/, /no me (llego|ha llegado|aparece)/, /\baudios?\b/, /\bedomex\b/,
   /estado de mexico/, /\bdocente/, /\bmaestr[oa]s?\b.*\b(examen|certificacion|codigo)/, /evaluacion diagnostica/,
   /\bdiagnostic[oa]\b/, /lpnp/, /licitacion/, /\bcct\b/, /reanudar/, /are you sure/,
-  /\bseb\b/, /safe exam/, /pantalla roja/, /codigo de salida/,
+  /\bseb\b/, /safe exam/, /navegador seguro/, /\binstal(ar|o|e|ado|ada|acion|ando|arlo|e)\b/, /pantalla roja/, /codigo de salida/,
 ];
 const WEAK = [/\bexamen\b/, /certificacion/, /oxford tcc/, /\botcc\b/, /\bcenni\b/];
 
