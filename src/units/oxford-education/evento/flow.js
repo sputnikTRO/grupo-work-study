@@ -116,7 +116,7 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
       return null;
     }
     await storeEventImage(ctx, content);
-    return await eventTurn(ctx, text, h);
+    return await eventTurn(ctx, text, h, content);
   }
 
   if (menuKeyword) return null;
@@ -136,7 +136,7 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
     return { handled: true, evento: true };
   }
   await storeEventImage(ctx, content);
-  return await eventTurn(ctx, text, h);
+  return await eventTurn(ctx, text, h, content);
 }
 
 async function setEvento(ctx, patch) {
@@ -319,7 +319,28 @@ async function codeTurn(ctx, text) {
 
 const mentionsCode = (t) => { const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return !/salida|\bseb\b|pantalla roja/.test(n) && /(codig|acceso|clave|contrasen|password|no me lleg|correo|entrar|ingresar|welcome|mi nombre|me llamo)/.test(n); };
 
-async function eventTurn(ctx, text, h) {
+const PROBLEMA_RE = /(no (puedo|me deja|carga|abre|avanza|funciona|entra|sirve|aparece)|error|incidencia|problema|falla|se (queda|qued[oó]|traba|trab[oó]|congel|cierra|cerr[oó])|congelad|pantalla (roja|en blanco|blanca)|cargando|bloquead|no logro|sigue igual|no se puede)/i;
+const MIN_ESPERA = 10;
+
+/**
+ * ¿Escalar sin esperar a que el docente diga que los pasos no funcionaron?
+ *   - manda captura (sola o con texto de problema): casi siempre es un error en pantalla;
+ *   - o dice que lleva MIN_ESPERA+ minutos atorado ("lleva más de 15 min cargando").
+ * @returns {string|null} motivo
+ */
+export function autoEscalateReason(text, content) {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const isImage = content?.type === 'image';
+  const bare = !t.trim() || t.trim() === '[imagen]';
+  if (isImage && (bare || PROBLEMA_RE.test(t))) return 'mandó captura de un problema';
+  const mins = [...t.matchAll(/(\d{1,3})\s*(min|minutos?|mins)\b/g)].map((m) => Number(m[1]));
+  const horas = /\b(\d+|una|media)\s*horas?\b/.test(t);
+  if ((horas || mins.some((m) => m >= MIN_ESPERA)) && PROBLEMA_RE.test(t)) return `lleva ${horas ? 'horas' : `${Math.max(...mins)}+ min`} con el problema`;
+  return null;
+}
+export const TEXTO_YA_ESCALADO = 'Además, ya pasé tu caso al equipo de soporte para que te ayude; te responderemos por este medio en un máximo de 20 minutos. Si con estos pasos se resuelve, avísame.';
+
+async function eventTurn(ctx, text, h, content = null) {
   const { conv, contact, phone, log } = ctx;
   await store.addMessage(conv.id, 'user', text);
   const coded = await codeTurn(ctx, text);
@@ -360,6 +381,15 @@ async function eventTurn(ctx, text, h) {
     const c = await createEventCase(ctx, { caso, decide, nombre, correo, resumen: resumen || text });
     if (c?.seguimiento) reply = TEXTO_SEGUIMIENTO;
     else if (!/20 minutos/.test(reply)) reply = TEXTO_ESCALAMIENTO;
+  } else {
+    // Captura de un error o mucho tiempo atorado: da los pasos Y escala a la vez.
+    const motivo = autoEscalateReason(text, content);
+    if (motivo) {
+      const c = await createEventCase(ctx, { caso: 'Problema técnico (escalado automático)', decide: 'Mesa de ayuda OXED', nombre: null, correo: null,
+        resumen: `Escalado automático: ${motivo}. Mensaje: "${String(text || '').slice(0, 400)}". Ox le dio los pasos de la base.` });
+      if (c) reply = `${reply || 'Hola, teacher. Gracias por la captura.'}\n\n${c.seguimiento ? 'Agregué esto a tu caso, que ya está con el equipo de soporte.' : TEXTO_YA_ESCALADO}`;
+      log.info({ motivo, caseNumber: c?.caseNumber }, 'Evento Edomex: escalado automático');
+    }
   }
   await say(ctx, reply || 'Hola, teacher. ¿Me cuentas tu duda sobre tu examen Oxford TCC? Con gusto te ayudo.');
   return { handled: true, evento: true };

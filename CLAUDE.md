@@ -498,6 +498,9 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   es `/panel/lead/ox/<ticket>` con login. El resto del panel sigue con login.
 - **Sin casos duplicados:** si la conversación ya tiene un caso del evento abierto, un nuevo [ESCALAR] se
   agrega como "Seguimiento hh:mm" en ese caso (y se avisa a quien lo atiende si su ventana está abierta).
+- **Escalado automático** (`autoEscalateReason` en `evento/flow.js`): si el docente manda captura de un
+  problema (o captura sola) o dice que lleva 10+ min/horas atorado, Ox da los pasos de la base Y abre el caso
+  "Problema técnico (escalado automático)" a la vez. Sin eso, primero los pasos y escala si no funcionan.
 - **Capturas** en modo evento se guardan (`case_attachments`) y le llegan a quien atiende el caso. En el panel (admin)
   se ven como miniaturas clicables servidas con sesión (`/panel/api/attachment/:id`, queda en la bitácora).
 - **Duplicados ya creados:** `node scripts/evento-duplicados.mjs 7/8 12/13 …` (dry-run; `--confirm` con

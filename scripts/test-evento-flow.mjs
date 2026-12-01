@@ -527,6 +527,25 @@ await handleMessage({ from: '5215500000000', id: 'wamid.img', type: 'image', ima
 assert.strictEqual(ATTS.length, 1); assert.strictEqual(ATTS[0].waMediaId, 'media123');
 ok('captura del docente en modo evento → se guarda para su caso');
 
+// 28. Captura de un error o mucho tiempo atorado → da los pasos Y escala a la vez
+const { autoEscalateReason } = await import('../src/units/oxford-education/evento/flow.js');
+assert.ok(autoEscalateReason('Buenas tardes tengo esta incidencia con el exámen, lleva más  de 15  min cargado la página y no puedo acceder', { type: 'image' }));
+assert.ok(autoEscalateReason('[Imagen]', { type: 'image' }), 'captura sola');
+assert.ok(autoEscalateReason('llevo 20 minutos y la página no carga', { type: 'text' }));
+assert.ok(autoEscalateReason('ya llevo una hora y se queda cargando', { type: 'text' }));
+assert.strictEqual(autoEscalateReason('no carga la página', { type: 'text' }), null, 'sin tiempo ni captura: primero los pasos');
+assert.strictEqual(autoEscalateReason('el examen dura 120 minutos?', { type: 'text' }), null, 'pregunta con minutos, sin problema');
+assert.strictEqual(autoEscalateReason('aquí está mi constancia', { type: 'image' }), null, 'captura sin problema');
+enEvento(); CHAT_REPLY = 'Hola, teacher. 1. Refresca con F5. 2. Cierra Chrome y vuelve a entrar. 3. Prueba otra red.';
+const nCasos = CASES.length;
+await handleMessage({ from: '5215500000000', id: 'wamid.img2', type: 'image', image: { id: 'media999', caption: 'no puedo acceder, lleva 15 min cargando' } }, 'pnid');
+assert.strictEqual(CASES.length, nCasos + 1); assert.strictEqual(CASES.at(-1).stage, 'Problema técnico (escalado automático)');
+assert.ok(SENT.at(-1).text.includes('Refresca con F5') && SENT.at(-1).text.includes('ya pasé tu caso al equipo de soporte'), SENT.at(-1).text);
+enEvento(); CHAT_REPLY = 'Hola, teacher. Prueba refrescar.';
+await handleMessage(msg('no carga la página'), 'pnid');
+assert.strictEqual(CASES.length, 0, 'sin captura ni tiempo: no escala todavía');
+ok('captura de un error o 10+ min atorado → pasos + escala a la vez; sin eso, primero los pasos');
+
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
 ENV.OXED_EVENT_ENABLED = false;
