@@ -53,13 +53,18 @@ Accesos y códigos
 Para entrar solo necesitas tu código de 9 caracteres en https://oxfordeducation.assessmentq.com/code;
 no se pide usuario, contraseña ni correo.
 
-¿Cómo entro al examen?
+¿Cómo entro al examen? (aplica al Diagnóstico y a la Certificación)
 
-    1. Abre el link oficial https://oxfordeducation.assessmentq.com/code en Google Chrome.
+    1. Antes de entrar, instala Safe Exam Browser (SEB) siguiendo el manual o el video de instalación:
+        Manual (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
+        Video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
 
-    2. Escribe tu código tal como viene en el correo, con formato ejemplo: ABC-123-XYZ.
+    2. Abre el link oficial https://oxfordeducation.assessmentq.com/code en Google Chrome.
 
-    3. Da clic en "Continuar" y sigue las instrucciones.
+    3. Escribe tu código tal como viene en el correo, con formato ejemplo: ABC-123-XYZ.
+
+    4. Da clic en "Continuar" y sigue las instrucciones en pantalla. Si tienes dudas sobre cómo funciona
+        SEB durante el examen, revisa el manual o el video "¿Cómo funciona SEB?".
 
 
 Si la página muestra "¿Tiene una cuenta? Acceder", ignóralo; tú entras solo con el código.
@@ -109,22 +114,24 @@ Equipo y requisitos
 
   Equipo                                               ¿Funciona?
 
-  Computadora con Windows y Google Chrome              Sí, es la opción recomendada.
+  Computadora con Windows y Google Chrome              Sí, es la opción recomendada (con Safe Exam Browser
+                                                       instalado según el manual).
 
-  Mac                                                  Sí; al llegar al Speaking o a grabaciones, da permiso
-                                                       de micrófono y cámara.
+  Mac                                                  Instala Safe Exam Browser según el manual; al llegar
+                                                       al Speaking o a grabaciones, da permiso de micrófono
+                                                       y cámara.
 
-  Tableta                                              Sí. Si falla la grabación, cambia a una computadora.
-
-  Chromebook                                           No. Safe Exam Browser (SEB) no funciona en Chromebook;
-                                                       usa una computadora con sistema operativo compatible.
-
-  Celular                                              No se recomienda.
-
+  Tableta, Chromebook o celular                        No confirmes compatibilidad con Safe Exam Browser:
+                                                       remite al manual de instalación. Si no pueden
+                                                       instalarlo en su equipo, se escala como problema
+                                                       técnico (nombre completo, equipo, sistema operativo
+                                                       y captura).
 
 
-Usa audífonos, internet estable (de preferencia por cable) y un lugar tranquilo. Cuando el proceso lo
-requiere, se usa el navegador seguro Safe Exam Browser (SEB): ver la sección "Safe Exam Browser (SEB)".
+
+Usa audífonos, internet estable (de preferencia por cable) y un lugar tranquilo. Los dos exámenes
+(Diagnóstico y Certificación) usan el navegador seguro Safe Exam Browser (SEB): ver la sección
+"Safe Exam Browser (SEB)".
 
 Preguntas frecuentes
 
@@ -191,8 +198,21 @@ El Speaking es una videollamada de Zoom de cerca de 10 minutos con un evaluador 
       nombre y correo.
 
 Safe Exam Browser (SEB)
-Fuente: "FAQ - SEB" (30-nov-2026). Enlaces permitidos en esta sección: https://oxfordeducation.assessmentq.com/code
-y la carpeta de instalación https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA
+Fuente: "FAQ - SEB" (30-nov-2026) y recursos confirmados el 30-nov-2026. SEB aplica a los DOS exámenes:
+Diagnóstico y Certificación. Enlaces permitidos en esta sección: https://oxfordeducation.assessmentq.com/code,
+la carpeta de instalación https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA y estos 3 recursos:
+
+Recursos de Safe Exam Browser
+  • Manual de instalación (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
+  • Video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
+  • Video "¿Cómo funciona SEB?": https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view
+
+¿Dónde consulto el tutorial y el manual de instalación de Safe Exam Browser? Manual (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
+y video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
+¿Hay un video que explique cómo funciona Safe Exam Browser? Sí: https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view
+¿Qué equipos son compatibles con SEB? No confirmes compatibilidad de tableta, Chromebook ni celular:
+remite al manual de instalación. Si no puede instalarlo en su equipo, escala como problema técnico.
+Si un problema de SEB no se resuelve con el manual o los videos, escala como problema técnico.
 
 1. ¿Qué es Safe Exam Browser (SEB)?
 Es un navegador seguro que se utiliza durante determinadas evaluaciones en línea para restringir el acceso a otras aplicaciones, pestañas y recursos del equipo mientras se realiza el examen.
@@ -204,7 +224,7 @@ Se debe utilizar el enlace de descarga e instrucciones compartido en el correo d
 Puede consultar la carpeta de materiales de instalación en el siguiente enlace, donde encontrará los enlaces de descarga y recursos necesarios para instalar Safe Exam Browser:
 https://mega.nz/folder/zDYQxayZ#ojCHvgTAlqEuEJzAlXn5bA
 5. ¿Puedo utilizar Safe Exam Browser en una Chromebook?
-No. Safe Exam Browser no funciona en dispositivos Chromebook, por lo que es necesario realizar la evaluación desde una computadora con un sistema operativo compatible.
+Revisa el manual de instalación (https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view) para ver los equipos compatibles. Si no puedes instalar SEB en tu equipo, se escala como problema técnico.
 6. ¿Debo abrir SEB después de instalarlo?
 No. Una vez instalado, no se debe ejecutar manualmente. El aspirante debe ingresar al enlace de la evaluación, introducir su código personal y permitir que la plataforma abra SEB automáticamente.
 7. ¿Qué sucede si abro SEB directamente desde mi computadora?
@@ -318,8 +338,7 @@ equipo, y el avance nunca se pierde.
  No graba el audio o la grabación sale en silencio 1) Revisa que el navegador tenga permiso de
                                                    micrófono (candado junto a la dirección). 2) Revisa
                                                    que el micrófono esté encendido en la configuración
-                                                   del equipo. 3) Cambia a Firefox. 4) Si sigue, cambia
-                                                   de equipo; en Chromebook y algunas tabletas falla.
+                                                   del equipo. 3) Si sigue, cambia de equipo.
 
  Dice que no hay acceso a cámara o micrófono        1) Abre el examen en una ventana de incógnito. 2)
  aunque están permitidos                            Prueba con Chrome o Firefox, el que no estés
@@ -377,6 +396,10 @@ a un humano.
 
   SEB sigue sin funcionar o la pantalla    Nombre completo, correo, etapa de           Mesa de ayuda
   roja aparece varias veces                evaluación, descripción, captura           OXED
+
+  Problema técnico: no puede instalar SEB  Nombre completo, equipo, sistema           Mesa de ayuda
+  o un problema de SEB no se resuelve con  operativo y captura de pantalla            OXED
+  el manual o los videos
 
   Quejas o casos sensibles                 Nombre y descripción                       Mesa de ayuda
                                                                                       OXED
