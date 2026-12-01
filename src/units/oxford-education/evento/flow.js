@@ -275,7 +275,7 @@ async function codeTurn(ctx, text) {
   return { handled: true, evento: true };
 }
 
-const mentionsCode = (t) => { const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return !/salida|\bseb\b|pantalla roja/.test(n) && /(codig|acceso|clave|no me lleg|correo|entrar|ingresar|welcome)/.test(n); };
+const mentionsCode = (t) => { const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return !/salida|\bseb\b|pantalla roja/.test(n) && /(codig|acceso|clave|contrasen|password|no me lleg|correo|entrar|ingresar|welcome|mi nombre|me llamo)/.test(n); };
 
 async function eventTurn(ctx, text, h) {
   const { conv, contact, phone, log } = ctx;
@@ -294,7 +294,8 @@ async function eventTurn(ctx, text, h) {
     log.warn('Evento: [PEDIR_CODIGO] para un mensaje que no pide código — se reintenta para contestar la pregunta');
     raw = await chat(`${buildEventPrompt()}\n\nIMPORTANTE: en este mensaje el docente NO está pidiendo su código. Contesta su pregunta con la base de conocimiento y NO uses [PEDIR_CODIGO].`,
       history.slice(-16), text || '[mensaje sin texto]');
-    raw = String(raw || '').replace(TAG_PEDIR_CODIGO, '').trim();
+    // Si aun así solo devuelve la etiqueta (vacío), sí habla de su código: se piden sus datos.
+    raw = stripTags(raw) ? String(raw || '').replace(TAG_PEDIR_CODIGO, '').trim() : '[PEDIR_CODIGO]';
   }
 
   if (TAG_NO_ES_EVENTO.test(raw || '')) {

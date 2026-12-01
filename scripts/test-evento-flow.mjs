@@ -482,6 +482,26 @@ const cm = codeMessage({ code: 'ZZZ-999-ZZZ', exam: 'DIAGNOSTIC' });
 assert.ok(cm.indexOf('Safe Exam Browser') < cm.indexOf('assessmentq.com/code') && cm.includes(SEB3[0]) && cm.includes(SEB3[1]), cm);
 ok('mensaje del código: paso de instalar SEB con manual y video antes de entrar');
 
+// 25. Casos de la prueba de Steph (1-dic): "contraseña" y nombre después de "No está, mi nombre es …"
+enEvento(); PARTS.length = 0; PARTS.push(P('ROSA ELIA', 'PRUEBA CERON', 'DIAGNOSTIC', 'RRR-111-EEE'));
+CHAT_REPLY = '[PEDIR_CODIGO]';
+await handleMessage(msg('Necesito mi contraseña'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('todos tus nombres y tus dos apellidos'), 'contraseña = código → pide el nombre: ' + SENT.at(-1).text);
+enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]';
+await handleMessage(msg('Mi contraseña o código de acceso'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('todos tus nombres') && !REQS.length, 'no toma "contraseña o de" como nombre');
+enEvento(); HIST.push({ role: 'assistant', content: 'Si no aparece, dime tu nombre completo (todos tus nombres y tus dos apellidos).' });
+LLM.length = 0;
+await handleMessage(msg('No está mi nombre es Rosa Elia Prueba Ceron'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('RRR-111-EEE'), 'busca el nombre: ' + SENT.at(-1).text);
+assert.strictEqual(LLM.filter((c) => c.kind === 'chat').length, 0);
+HIST.length = 0;
+// el LLM insiste con [PEDIR_CODIGO] para algo que no menciona código → nunca la respuesta genérica vacía
+enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]';
+await handleMessage(msg('ayúdeme por favor'), 'pnid');
+assert.ok(!SENT.at(-1).text.startsWith('Hola, teacher. ¿Me cuentas tu duda'), SENT.at(-1).text);
+ok('"contraseña" pide el código, "No está, mi nombre es …" se busca, y nunca queda la respuesta genérica vacía');
+
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
 ENV.OXED_EVENT_ENABLED = false;
