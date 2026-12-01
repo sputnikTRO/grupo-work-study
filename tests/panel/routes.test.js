@@ -16,6 +16,7 @@ async function setup({ mustChange = false, role = 'admin', advisorName = null } 
     list: async (filters, user) => { calls.push({ fn: 'list', filters, user }); return { rows: [{ key: 'ox-1', ticket: 1 }], page: 1, pages: 1, total: 1, changed: null, at: new Date().toISOString() }; },
     summary: async (user) => { calls.push({ fn: 'summary', user }); return { hoy: {}, semana: {}, at: '2026-11-26T00:00:00Z' }; },
     detail: async (bot, ticket, user) => { calls.push({ fn: 'detail', bot, ticket, user }); return ticket === 404 ? null : { bot, row: {}, messages: [] }; },
+    attachment: async (id, user) => (user.role === 'admin' && id === '11111111-1111-1111-1111-111111111111' ? { mimeType: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff]), caseNumber: 7 } : null),
   };
   const app = Fastify();
   await registerPanel(app, { db, dataSource });
@@ -137,4 +138,23 @@ test('rol asesora: la fuente de datos recibe su rol para filtrar en la consulta'
   await app.inject({ method: 'GET', url: '/panel/api/leads', headers: { cookie } });
   await app.inject({ method: 'GET', url: '/panel/api/lead/ed/3', headers: { cookie } });
   assert.ok(calls.every((c) => c.user.role === 'asesora' && c.user.advisorName === 'Alma Sotelo'));
+});
+
+test('captura: se sirve solo con sesión (admin), sin caché y queda en la bitácora', async () => {
+  const { app, db } = await setup();
+  const url = '/panel/api/attachment/11111111-1111-1111-1111-111111111111';
+  assert.equal((await app.inject({ method: 'GET', url })).statusCode, 401, 'sin sesión no');
+  const cookie = cookieOf(await login(app));
+  const r = await app.inject({ method: 'GET', url, headers: { cookie } });
+  assert.equal(r.statusCode, 200); assert.equal(r.headers['content-type'], 'image/jpeg'); assert.equal(r.headers['cache-control'], 'no-store');
+  assert.equal(r.rawPayload.length, 3);
+  assert.deepEqual(db.log.filter((l) => l.action === 'view_attachment').map((l) => l.detail), ['caso #7']);
+  assert.equal((await app.inject({ method: 'GET', url: '/panel/api/attachment/22222222-2222-2222-2222-222222222222', headers: { cookie } })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: '/panel/api/attachment/../../etc', headers: { cookie } })).statusCode, 404);
+});
+
+test('captura: una asesora no la puede abrir', async () => {
+  const { app } = await setup({ role: 'asesora', advisorName: 'Rosaura Pinto' });
+  const cookie = cookieOf(await login(app));
+  assert.equal((await app.inject({ method: 'GET', url: '/panel/api/attachment/11111111-1111-1111-1111-111111111111', headers: { cookie } })).statusCode, 404);
 });

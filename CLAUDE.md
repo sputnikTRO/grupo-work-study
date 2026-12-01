@@ -495,7 +495,12 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   Columna "Conversación completa": link a `/panel/lead/ox/<ticket>` (solo admin ve mensajes y capturas).
 - **Sin casos duplicados:** si la conversación ya tiene un caso del evento abierto, un nuevo [ESCALAR] se
   agrega como "Seguimiento hh:mm" en ese caso (y se avisa a quien lo atiende si su ventana está abierta).
-- **Capturas** en modo evento se guardan (`case_attachments`) y le llegan a quien atiende el caso.
+- **Capturas** en modo evento se guardan (`case_attachments`) y le llegan a quien atiende el caso. En el panel (admin)
+  se ven como miniaturas clicables servidas con sesión (`/panel/api/attachment/:id`, queda en la bitácora).
+- **Duplicados ya creados:** `node scripts/evento-duplicados.mjs 7/8 12/13 …` (dry-run; `--confirm` con
+  respaldo). El principal es el que ya tomó una asesora (si los dos o ninguno, el más antiguo); el otro queda
+  `status = 'duplicado'`, `duplicate_of = N`, sin cadena de avisos, y su info y capturas pasan al principal.
+  ATIENDO/LISTO sobre un duplicado responden "atiende el #N".
 
 **Prenderlo:** `railway variable set OXED_EVENT_ENABLED=true` (redeploy automático; arranca el job
 de casos). Probar desde un número propio: "Hola" → opción 3, y "no me llegó mi código".

@@ -54,7 +54,7 @@ export async function storeAttachment(ctx, content) {
   if (content.type !== 'image' || !content.mediaUrl) return null;
   try {
     const { buffer, mimeType } = await wa.downloadMedia(content.mediaUrl);
-    const open = await prisma.supportCase.findFirst({ where: { conversationId: ctx.conv.id, status: { not: 'resuelto' } }, orderBy: { createdAt: 'desc' } });
+    const open = await prisma.supportCase.findFirst({ where: { conversationId: ctx.conv.id, status: { notIn: ['resuelto', 'duplicado'] } }, orderBy: { createdAt: 'desc' } });
     const att = await prisma.caseAttachment.create({
       data: { caseId: open?.id || null, conversationId: ctx.conv.id, waMediaId: content.mediaUrl, mimeType, sizeBytes: buffer.length, data: buffer },
     });

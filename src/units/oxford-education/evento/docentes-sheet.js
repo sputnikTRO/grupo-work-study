@@ -22,13 +22,13 @@ export const DOCENTES_HEADERS = [
 ];
 // El panel (solo admin) muestra la conversación completa y las capturas del caso.
 export const PANEL_BASE = process.env.PANEL_PUBLIC_URL || 'https://grupo-work-study-production.up.railway.app/panel';
-const CASE_STATUS = { pendiente_aviso: 'pendiente de aviso', asignado: 'esperando ATIENDO', atendiendo: 'atendiendo', sin_confirmar: 'nadie respondió', resuelto: 'resuelto' };
+const CASE_STATUS = { pendiente_aviso: 'pendiente de aviso', asignado: 'esperando ATIENDO', atendiendo: 'atendiendo', sin_confirmar: 'nadie respondió', resuelto: 'resuelto', duplicado: 'duplicado' };
 const hhmm = (d) => (d ? cdmx(d).slice(11) : '');
 const many = (cases, f) => cases.map((c) => (cases.length > 1 ? `#${c.caseNumber} ${f(c)}` : f(c))).join(' · ');
 /** "Jorge Gil 17:10 · resuelto 17:25" / "— · nadie respondió" */
 export function atendio(c) {
   const quien = c.confirmedBy && !/^PRUEBA/.test(c.confirmedBy) ? `${c.confirmedBy} ${hhmm(c.confirmedAt)}`.trim() : '—';
-  const st = CASE_STATUS[c.status] || c.status || '';
+  const st = c.status === 'duplicado' ? `duplicado de #${c.duplicateOf}` : CASE_STATUS[c.status] || c.status || '';
   return `${quien} · ${st}${c.status === 'resuelto' && c.resolvedAt ? ` ${hhmm(c.resolvedAt)}` : ''}`;
 }
 const log = () => logger.child({ unit: 'oxford_education', mod: 'evento-docentes-sheet' });
@@ -72,7 +72,7 @@ export function docenteToRecord({ conv, phone, inbound = {}, requests = [], case
     'Consultas de código': String(reqs.length),
     'Mensajes del docente': String(inbound.count || 0),
     'Último mensaje del docente': txt(scrub(inbound.lastText)),
-    'Casos escalados': txt(cases.map((c) => `#${c.caseNumber} ${c.stage}`).join(' · ')),
+    'Casos escalados': txt(cases.map((c) => `#${c.caseNumber} ${c.stage}${c.status === 'duplicado' ? ` (duplicado de #${c.duplicateOf})` : ''}`).join(' · ')),
     Estado: txt(conv.flowNode === 'evento' || ev.activo ? 'En modo evento' : 'Salió al menú'),
     'Última actualización': txt(cdmx(new Date())),
     'Asesores avisados': txt(many(cases, chainSummary)),

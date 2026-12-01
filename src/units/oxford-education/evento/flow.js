@@ -153,7 +153,7 @@ export const TEXTO_SEGUIMIENTO = 'Gracias, teacher. Agregué esta información a
  * se le avisa. Devuelve el caso o null.
  */
 async function appendToOpenCase(ctx, { caso, nombre, correo, resumen }) {
-  const open = await prisma.supportCase.findFirst({ where: { conversationId: ctx.conv.id, programa: 'evento_edomex', status: { not: 'resuelto' } }, orderBy: { createdAt: 'desc' } }).catch(() => null);
+  const open = await prisma.supportCase.findFirst({ where: { conversationId: ctx.conv.id, programa: 'evento_edomex', status: { notIn: ['resuelto', 'duplicado'] } }, orderBy: { createdAt: 'desc' } }).catch(() => null);
   if (!open) return null;
   const nota = `Seguimiento ${hhmmCdmx(new Date())}${caso && caso !== open.stage ? ` [${caso}]` : ''}: ${resumen || '—'}`;
   await prisma.supportCase.update({
