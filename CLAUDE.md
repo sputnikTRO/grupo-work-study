@@ -470,8 +470,13 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   "volver al inicio" salen al menú principal.
 - **Guard:** con el flag prendido, una conversación en modo evento nunca hace handoff comercial ni
   ruteo por zona (`actions.js` → `isEventConversation`).
-- **Consulta de código** (`evento/codes.js`, sin LLM): nombre completo + correo deben coincidir con la
-  misma fila de `event_participants`; varios exámenes → pregunta cuál; máx. 3 fallidos/hora por número.
+- **Consulta de código** (`evento/codes.js`, sin LLM), SIN correo (regla del cliente): deben coincidir
+  TODOS los tokens de First name + Last name (orden libre; sin acentos, ñ→n, sin puntos). Parcial o sin
+  coincidencia → misma respuesta (no revela si existe); al 2.º intento pide correo + CCT/escuela + municipio
+  y escala "No aparezco en lista". El primer WhatsApp que recibe un código queda ligado (`bound_phone`) a
+  ese docente+examen; otro número → no se entrega y escala "Corrección / código ya entregado a otro
+  número". Homónimos en el mismo examen (`ambiguous`) → escala. Varios exámenes → pregunta cuál.
+  Máx. 3 fallidos/hora por número.
   La bitácora `event_code_requests` nunca guarda el código; el mensaje queda enmascarado en la DB.
 - **Escalamiento:** `support_cases` con `programa = 'evento_edomex'`, cadena `OXED_EVENT_CONTACTS`
   (orden de aviso), 3 min (`OXED_EVENT_SLA_MINUTES`), 24/7. Texto libre con la ventana de 24 h
@@ -491,8 +496,10 @@ evento salen limpias al flujo normal en su siguiente mensaje (bienvenida + filtr
 
 **Lista** (nunca al repo ni al Sheet), contra la DB de prod (ver "DB de prod desde local"):
 ```
-node scripts/load-event-list.mjs lista.xlsx                      # dry-run: mapeo y validación
-node scripts/load-event-list.mjs lista.xlsx --confirm --replace  # carga
+node scripts/load-event-list.mjs "<…GRUPO 1 - DIAGNOSTIC_Sign-in codes.xlsm>"   # dry-run (examen y grupo del nombre)
+node scripts/load-event-list.mjs <archivo> --confirm            # SUMA (no toca otros grupos)
+node scripts/load-event-list.mjs <archivo> --confirm --replace  # reemplaza SOLO ese examen+grupo
+node scripts/load-event-list.mjs <archivo> --exam CERTIFICATION --group 2 …   # si el nombre no lo dice
 node scripts/load-event-list.mjs --pending [--notify]            # consultas que esperaban la lista
 ```
 Ejemplo ficticio de 20 filas: `docs/ejemplo-lista-evento.csv`.
