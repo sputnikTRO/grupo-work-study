@@ -1,0 +1,17 @@
+{
+  "name": "caso_evento_ox",
+  "language": "es_MX",
+  "category": "UTILITY",
+  "allow_category_change": false,
+  "components": [
+    {
+      "type": "BODY",
+      "text": "🚨 Caso de soporte Oxford TCC Edomex #{{1}}\n\n📌 Tipo: {{2}}\n👤 {{3}}\n✉️ {{4}}\n📱 {{5}}\n\n📝 {{6}}\n\n⚖️ Quién decide: {{7}}\n\nResponde ATIENDO {{1}} para tomar el caso; si no confirmas en 3 minutos, pasa a la siguiente persona. Responde LISTO {{1}} cuando quede resuelto.",
+      "example": {
+        "body_text": [
+          ["12", "No aparezco en lista", "Ana López Pérez", "ana@correo.com", "55 1234 5678", "No le llegó el correo con su código; CCT 15EPR0001X, Toluca", "Coordinación SECTI"]
+        ]
+      }
+    }
+  ]
+}

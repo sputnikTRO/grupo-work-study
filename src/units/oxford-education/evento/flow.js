@@ -267,7 +267,7 @@ async function codeTurn(ctx, text) {
   if (expecting && !nombre) { await setEvento(ctx, { paso: null }); return null; }
   if (!nombre) {
     await setEvento(ctx, { paso: 'codigo', intentos: meta.intentos || 0 });
-    await say(ctx, codes.TXT_PEDIR_DATOS);
+    await say(ctx, await codes.askNameText(text));
     return { handled: true, evento: true };
   }
 
@@ -370,7 +370,7 @@ async function eventTurn(ctx, text, h, content = null) {
 
   if (TAG_PEDIR_CODIGO.test(raw || '')) {
     await setEvento(ctx, { paso: 'codigo' });
-    await say(ctx, codes.TXT_PEDIR_DATOS);
+    await say(ctx, await codes.askNameText(text));
     return { handled: true, evento: true };
   }
   const cfg = eventConfig();

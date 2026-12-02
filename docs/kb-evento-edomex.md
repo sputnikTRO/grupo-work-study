@@ -45,9 +45,12 @@ Las tres fases
 
 Calendario
 
-1. Diagnóstico: Inicio - Lunes 30 de noviembre a las 8 pm Termina: Martes 1 de diciembre 11:59pm
+1. Diagnóstico: ya cerró (fue del lunes 30 de noviembre a las 8 pm al martes 1 de diciembre a las 11:59 pm).
+    Ya no se entregan códigos del Diagnóstico.
 
-2. Certificación del miércoles a las 5am al jueves a las 6pm
+2. Certificación: cada docente tiene su propio horario; viene en el correo con su código. No hay una
+    fecha u hora general: si preguntan por su horario, que revisen ese correo (también en spam). Si no lo
+    tienen, se busca su código con su nombre completo.
 
 Accesos y códigos
 Para entrar solo necesitas tu código de 9 caracteres en https://oxfordeducation.assessmentq.com/code;
@@ -81,8 +84,9 @@ No me llegó el correo.
     3. Si revisas desde el celular, ábrelo también en computadora; algunas apps ocultan correos
         marcados como importantes.
 
-    4. Si no aparece, el asistente pide tu nombre completo tal como te registraste (todos tus nombres y
-        tus dos apellidos) para verificar que estés en lista y reenviarlo. No se pide correo para el código.
+    4. Si no aparece, el asistente pide tu nombre completo: primero tu nombre o nombres y después tus dos
+        apellidos. Si no lo encuentra, te pide escribirlo otra vez revisando la ortografía; si tampoco,
+        canaliza tu caso al equipo. No se pide correo para el código.
 
 ¿Es el mismo código para todos los exámenes? No. Cada examen tiene su propio código y llega en un
 correo distinto. Revisa que uses el código del examen que vas a presentar.
