@@ -101,6 +101,21 @@ export function examChoice(text, exams) {
   return exams.find((e) => t.includes(normName(examLabel(e)).toLowerCase().slice(0, 6)) || t.includes(normName(e).toLowerCase().slice(0, 6))) || null;
 }
 
+/** ¿Ese examen ya no tiene códigos cargados, pero hay lista de otro? (p. ej. Diagnóstico tras el cambio a Certificación) */
+export async function examClosed(exam) {
+  if (!(await listLoaded())) return false;
+  return (await prisma.eventParticipant.count({ where: { exam } }).catch(() => 1)) === 0;
+}
+
+/** Texto para pedir el nombre; si el docente menciona el Diagnóstico y ya cerró, lo aclara primero. */
+export async function askNameText(text) {
+  const n = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/diagnost/.test(n) && (await examClosed('DIAGNOSTIC'))) {
+    return TXT_DIAGNOSTICO_CERRADO + TXT_PEDIR_DATOS.replace(/^Hola, teacher\. /, '');
+  }
+  return TXT_PEDIR_DATOS;
+}
+
 export async function listLoaded() {
   return (await prisma.eventParticipant.count().catch(() => 0)) > 0;
 }
@@ -159,9 +174,11 @@ export function codeMessage(row) {
 }
 
 export const TXT_PEDIR_DATOS = 'Hola, teacher. Los códigos se enviaron por correo con el título "Welcome to Oxford TCC"; revisa también spam o correo no deseado. '
-  + 'Si no lo encuentras, escríbeme tu nombre completo tal como te registraste, con todos tus nombres y tus dos apellidos, y lo busco.';
+  + 'Si no lo encuentras, escríbeme tu nombre completo: primero tu nombre o nombres y después tus dos apellidos, y lo busco.';
 // Mismo texto para coincidencia parcial y para "no existe": no revela si el docente está en la lista.
-export const TXT_NOMBRE_COMPLETO = 'Gracias, teacher. Para buscarlo necesito tu nombre completo tal como te registraste, con todos tus nombres y tus dos apellidos. ¿Me lo compartes?';
+export const TXT_NOMBRE_COMPLETO = 'No encontré ese nombre, teacher. Escríbelo otra vez revisando la ortografía: primero todos tus nombres y después tus dos apellidos, con acentos si los lleva.';
+// El Diagnóstico ya cerró cuando la lista cargada ya no tiene filas de ese examen (ver examClosed).
+export const TXT_DIAGNOSTICO_CERRADO = 'Hola, teacher. El examen Diagnóstico ya cerró; por este medio solo entrego los códigos del examen de Certificación. ';
 export const TXT_PEDIR_DATOS_CASO = 'No te encuentro con ese nombre, teacher. Para pasar tu caso a la coordinación, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
 export const TXT_PEDIR_DATOS_REVISION = 'Por seguridad no puedo enviar ese código por este medio, teacher. Para que la mesa de ayuda lo revise, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
 export const TXT_PENDIENTE = 'Gracias, teacher. Ya registré tu nombre para verificarlo; en cuanto lo confirme te escribo por aquí con tu código. Mientras tanto, revisa spam y busca "Welcome to Oxford TCC".';

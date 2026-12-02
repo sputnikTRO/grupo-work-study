@@ -524,5 +524,11 @@ node scripts/load-event-list.mjs --pending [--notify]            # consultas que
 ```
 Ejemplo ficticio de 20 filas: `docs/ejemplo-lista-evento.csv`.
 
-**Purgar al terminar:** `node scripts/purge-event-list.mjs` (dry-run) y luego `--confirm`. Borra
-`event_participants` y `event_code_requests`; los casos escalados se conservan.
+**Purgar al terminar:** `node scripts/purge-event-list.mjs` (dry-run) y luego `--confirm --backup-dir <fuera del repo>`.
+Borra `event_participants` y `event_code_requests`; los casos escalados se conservan.
+
+**Cambio de lista (Diagnóstico → Certificación, dic-2026):** primero cargar la nueva con `load-event-list.mjs
+--confirm` y DESPUÉS `purge-event-list.mjs --exam DIAGNOSTIC --confirm --backup-dir …` (borra ese examen y las
+consultas anteriores a la lista nueva; sin otra lista cargada se niega). Así no hay hueco sin lista. Cuando ya no
+hay filas de Diagnóstico, si un docente lo pide Ox aclara que cerró y pide su nombre para Certificación
+(`codes.askNameText`). Nombre: primero nombre(s), luego apellidos; 2.º intento "revisa la ortografía"; luego escala.

@@ -100,7 +100,7 @@ mock.module('../src/core/database/client.js', {
       updateMany: async ({ where, data }) => { const c = CASES.find((x) => x.id === where.id && (!where.status || (where.status.in ? where.status.in.includes(x.status) : x.status === where.status)) && (!where.assignedKey || x.assignedKey === where.assignedKey)); if (!c) return { count: 0 }; Object.assign(c, data); return { count: 1 }; },
     },
     eventParticipant: {
-      count: async () => PARTS.length,
+      count: async (a) => PARTS.filter((r) => !a?.where?.exam || r.exam === a.where.exam).length,
       findMany: async ({ where }) => PARTS.filter((r) => (typeof where.nameNorm === 'string' ? r.nameNorm === where.nameNorm : true)
         && (where.AND ? where.AND.every((c) => r.nameNorm.includes(c.nameNorm.contains)) : true)
         && (where.id?.in ? where.id.in.includes(r.id) : true)).map((r) => ({ ...r })),
@@ -342,7 +342,7 @@ const enEvento = () => { reset(); REQS.length = 0; PERSISTED.length = 0; DB_CONV
 // sin lista → pendiente de verificar
 enEvento(); PARTS.length = 0;
 await handleMessage(msg('No me llegó mi código'), 'pnid');
-assert.ok(SENT.at(-1).text.includes('todos tus nombres y tus dos apellidos') && !SENT.at(-1).text.includes('correo con el que'), SENT.at(-1).text);
+assert.ok(SENT.at(-1).text.includes('después tus dos apellidos') && !SENT.at(-1).text.includes('correo con el que'), SENT.at(-1).text);
 await handleMessage(msg('Ana María López Pérez'), 'pnid');
 assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.ok(SENT.at(-1).text.includes('en cuanto lo confirme'));
 ok('sin lista cargada → guarda el nombre como pendiente de verificar (sin pedir correo)');
@@ -379,7 +379,7 @@ PARTS[0].boundPhone = null;
 enEvento();
 await handleMessage(msg('Dame mi código: Ana María López'), 'pnid');
 const txtParcial = SENT.at(-1).text;
-assert.ok(!txtParcial.includes('QWE-456-RTY') && txtParcial.includes('todos tus nombres y tus dos apellidos'));
+assert.ok(!txtParcial.includes('QWE-456-RTY') && txtParcial.includes('después tus dos apellidos'));
 assert.strictEqual(REQS.at(-1).detail, 'parcial');
 enEvento();
 await handleMessage(msg('Dame mi código: Pedro Sánchez Mora'), 'pnid');
@@ -487,10 +487,10 @@ ok('mensaje del código: paso de instalar SEB con manual y video antes de entrar
 enEvento(); PARTS.length = 0; PARTS.push(P('ROSA ELIA', 'PRUEBA CERON', 'DIAGNOSTIC', 'RRR-111-EEE'));
 CHAT_REPLY = '[PEDIR_CODIGO]';
 await handleMessage(msg('Necesito mi contraseña'), 'pnid');
-assert.ok(SENT.at(-1).text.includes('todos tus nombres y tus dos apellidos'), 'contraseña = código → pide el nombre: ' + SENT.at(-1).text);
+assert.ok(SENT.at(-1).text.includes('después tus dos apellidos'), 'contraseña = código → pide el nombre: ' + SENT.at(-1).text);
 enEvento(); CHAT_REPLY = '[PEDIR_CODIGO]';
 await handleMessage(msg('Mi contraseña o código de acceso'), 'pnid');
-assert.ok(SENT.at(-1).text.includes('todos tus nombres') && !REQS.length, 'no toma "contraseña o de" como nombre');
+assert.ok(SENT.at(-1).text.includes('después tus dos apellidos') && !REQS.length, 'no toma "contraseña o de" como nombre');
 enEvento(); HIST.push({ role: 'assistant', content: 'Si no aparece, dime tu nombre completo (todos tus nombres y tus dos apellidos).' });
 LLM.length = 0;
 await handleMessage(msg('No está mi nombre es Rosa Elia Prueba Ceron'), 'pnid');
@@ -545,6 +545,18 @@ enEvento(); CHAT_REPLY = 'Hola, teacher. Prueba refrescar.';
 await handleMessage(msg('no carga la página'), 'pnid');
 assert.strictEqual(CASES.length, 0, 'sin captura ni tiempo: no escala todavía');
 ok('captura de un error o 10+ min atorado → pasos + escala a la vez; sin eso, primero los pasos');
+
+// Diagnóstico cerrado: la lista ya solo tiene Certificación → lo aclara y pide el nombre
+enEvento(); PARTS.length = 0; PARTS.push(P('Docente', 'Ficticia Cert', 'CERTIFICATION', 'QWE-456-RTY'));
+await handleMessage(msg('No me llegó mi código del diagnóstico'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('Diagnóstico ya cerró') && SENT.at(-1).text.includes('después tus dos apellidos'), SENT.at(-1).text);
+enEvento(); PARTS.push(P('Docente', 'Ficticia Diag', 'DIAGNOSTIC', 'ZXC-789-VBN'));
+await handleMessage(msg('No me llegó mi código del diagnóstico'), 'pnid');
+assert.ok(!SENT.at(-1).text.includes('ya cerró'), 'con filas de Diagnóstico cargadas no dice que cerró');
+enEvento(); PARTS.length = 0; PARTS.push(P('Docente', 'Ficticia Cert', 'CERTIFICATION', 'QWE-456-RTY'));
+await handleMessage(msg('No me llegó mi código'), 'pnid');
+assert.ok(!SENT.at(-1).text.includes('ya cerró'), 'sin mencionar el Diagnóstico no lo menciona');
+ok('Diagnóstico ya sin códigos cargados: si lo piden, aclara que cerró y pide el nombre para Certificación');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');
