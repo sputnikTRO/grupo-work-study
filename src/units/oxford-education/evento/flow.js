@@ -191,7 +191,7 @@ async function createEventCase(ctx, { caso, decide, nombre, correo, resumen }) {
   }
 }
 
-const LIMPIO = { paso: null, nombre: null, intentos: null, ids: null, exams: null, escalar: null };
+const LIMPIO = { paso: null, nombre: null, intentos: null, ids: null, exams: null, escalar: null, examPedido: null };
 
 /**
  * Entrega el código: el texto real va a WhatsApp; en la DB y el historial queda enmascarado.
@@ -219,6 +219,13 @@ async function deliverCode(ctx, row, nombre) {
 }
 
 /** Pide correo + CCT/escuela + municipio; el caso se crea con su siguiente mensaje. */
+/** Pidió el código de un examen en cuya lista no está (p. ej. Certificación, y solo aparece en Diagnóstico) → escala. */
+async function notInExamList(ctx, exam, nombre, otros = []) {
+  await codes.logRequest({ phone: ctx.phone, conversationId: ctx.conv.id, fullName: nombre, outcome: 'no_en_examen', exam, detail: otros.join(',') || null });
+  return askForCaseData(ctx, codes.txtNoEnLista(exam), { caso: `No aparezco en lista (${codes.examLabel(exam)})`, decide: 'Coordinación SECTI', nombre,
+    resumen: `Pidió el código de ${codes.examLabel(exam)} y no aparece en esa lista${otros.length ? `; sí aparece en: ${otros.map(codes.examLabel).join(', ')}` : ''}. Nombre: ${nombre}.` });
+}
+
 async function askForCaseData(ctx, texto, escalar) {
   await setEvento(ctx, { ...LIMPIO, paso: 'datos_caso', escalar });
   await say(ctx, texto);
@@ -247,12 +254,14 @@ async function codeTurn(ctx, text) {
       const rows = await prisma.eventParticipant.findMany({ where: { id: { in: meta.ids || [] } } });
       const row = rows.find((r) => r.exam === choice);
       if (row) return deliverCode(ctx, row, meta.nombre);
+      return notInExamList(ctx, choice, meta.nombre, [...new Set(rows.map((r) => r.exam))]);
     }
     await setEvento(ctx, { paso: null });
     return null;
   }
 
   const expecting = meta.paso === 'codigo';
+  const pedido = codes.mentionedExam(text) || meta.examPedido || null;
   let trigger = codes.wantsCode(text);
   const parsed = codes.parseNameEmail(text, expecting || trigger);
   // Nombre completo cuando el último mensaje del bot (p. ej. el LLM por su cuenta) se lo pidió:
@@ -266,7 +275,7 @@ async function codeTurn(ctx, text) {
   const nombre = parsed.name;
   if (expecting && !nombre) { await setEvento(ctx, { paso: null }); return null; }
   if (!nombre) {
-    await setEvento(ctx, { paso: 'codigo', intentos: meta.intentos || 0 });
+    await setEvento(ctx, { paso: 'codigo', intentos: meta.intentos || 0, examPedido: pedido });
     await say(ctx, await codes.askNameText(text));
     return { handled: true, evento: true };
   }
@@ -294,7 +303,11 @@ async function codeTurn(ctx, text) {
         { caso: 'Corrección / homónimo en la lista', decide: 'Mesa de ayuda OXED', nombre,
           resumen: `Examen: ${[...new Set(res.rows.map((r) => codes.examLabel(r.exam)))].join(', ')}. Hay ${res.rows.length} registros con el mismo nombre completo; no se entregó código. Nombre: ${nombre}.` });
     }
-    const exams = [...new Set(ok.map((r) => r.exam).filter(Boolean))];
+    let exams = [...new Set(ok.map((r) => r.exam).filter(Boolean))];
+    // Pide un examen en cuya lista no está → no se le da el otro código: escala.
+    if (pedido && !exams.includes(pedido)) return notInExamList(ctx, pedido, nombre, exams);
+    // Solo está en el Diagnóstico y no dijo cuál: se pregunta igual (casi todos buscan ya la Certificación).
+    if (!pedido && exams.length === 1 && exams[0] === 'DIAGNOSTIC' && (await codes.examLoaded('CERTIFICATION'))) exams = ['DIAGNOSTIC', 'CERTIFICATION'];
     if (exams.length > 1) {
       await codes.logRequest({ phone, conversationId: conv.id, fullName: nombre, outcome: 'multiple_examen' });
       await setEvento(ctx, { paso: 'codigo_examen', nombre, ids: ok.map((r) => r.id), exams });
@@ -312,7 +325,7 @@ async function codeTurn(ctx, text) {
     return askForCaseData(ctx, codes.TXT_PEDIR_DATOS_CASO, { caso: 'No aparezco en lista', decide: 'Coordinación SECTI', nombre,
       resumen: `No aparece en la lista tras ${intentos} intentos (${res.kind === 'parcial' ? `coincidencia parcial con ${res.candidatos} registro(s)` : 'sin coincidencia'}). Nombres que dio: ${previos}.` });
   }
-  await setEvento(ctx, { paso: 'codigo', nombre, intentos });
+  await setEvento(ctx, { paso: 'codigo', nombre, intentos, examPedido: pedido });
   await say(ctx, codes.TXT_NOMBRE_COMPLETO);
   return { handled: true, evento: true };
 }
@@ -369,7 +382,7 @@ async function eventTurn(ctx, text, h, content = null) {
   }
 
   if (TAG_PEDIR_CODIGO.test(raw || '')) {
-    await setEvento(ctx, { paso: 'codigo' });
+    await setEvento(ctx, { paso: 'codigo', examPedido: codes.mentionedExam(text) || ctx.conv.metadata?.evento?.examPedido || null });
     await say(ctx, await codes.askNameText(text));
     return { handled: true, evento: true };
   }
