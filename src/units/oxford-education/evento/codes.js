@@ -73,6 +73,8 @@ export function parseNameEmail(text, expecting = false) {
   const email = m ? normEmail(m[0]) : null;
   let rest = m ? t.replace(m[0], ' ') : t;
   if (expecting) rest = rest.replace(INTRO, '');
+  // "mi código del diagnóstico / de la certificación": el "del"/"de la" no es parte del nombre (sin tocar "María del Carmen").
+  rest = rest.replace(/\b(?:del|de la|de|para el|para la)\s+(?:examen\s+(?:de\s+)?)?(?:diagn[oó]stico|certificaci[oó]n)\b/gi, ' ');
   // "No está, mi nombre es Rosa …": lo que sigue a "mi nombre es / me llamo" es el nombre, esté donde esté.
   const dicho = /\b(?:mi nombre(?: completo)? es|me llamo)\b[\s:,]*(.+)$/i.exec(rest);
   if (dicho) rest = dicho[1];
@@ -100,6 +102,20 @@ export function examChoice(text, exams) {
   if (n) return exams[Number(n[1]) - 1] || null;
   return exams.find((e) => t.includes(normName(examLabel(e)).toLowerCase().slice(0, 6)) || t.includes(normName(e).toLowerCase().slice(0, 6))) || null;
 }
+
+/** Examen que el docente nombra en su mensaje ("mi código de certificación"); null si ninguno o los dos. */
+export function mentionedExam(text) {
+  const n = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const c = /certific/.test(n); const d = /diagnost/.test(n);
+  return c && !d ? 'CERTIFICATION' : d && !c ? 'DIAGNOSTIC' : null;
+}
+
+/** ¿Hay códigos cargados de ese examen? */
+export async function examLoaded(exam) {
+  return (await prisma.eventParticipant.count({ where: { exam } }).catch(() => 0)) > 0;
+}
+
+export const txtNoEnLista = (exam) => `No te encuentro en la lista del examen de ${examLabel(exam)}, teacher. Para pasar tu caso a la coordinación, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.`;
 
 /** ¿Ese examen ya no tiene códigos cargados, pero hay lista de otro? (p. ej. Diagnóstico tras el cambio a Certificación) */
 export async function examClosed(exam) {
@@ -187,4 +203,4 @@ export const TXT_DIAGNOSTICO_CERRADO = 'Hola, teacher. El examen Diagnóstico ya
 export const TXT_PEDIR_DATOS_CASO = 'No te encuentro con ese nombre, teacher. Para pasar tu caso a la coordinación, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
 export const TXT_PEDIR_DATOS_REVISION = 'Por seguridad no puedo enviar ese código por este medio, teacher. Para que la mesa de ayuda lo revise, compárteme en un solo mensaje: tu correo, tu CCT o el nombre de tu escuela y tu municipio.';
 export const TXT_PENDIENTE = 'Gracias, teacher. Ya registré tu nombre para verificarlo; en cuanto lo confirme te escribo por aquí con tu código. Mientras tanto, revisa spam y busca "Welcome to Oxford TCC".';
-export const examQuestion = (exams) => `Hola, teacher. Encontré más de un examen con tus datos. ¿De cuál necesitas el código?\n${exams.map((e, i) => `${i + 1}.- ${examLabel(e)}`).join('\n')}`;
+export const examQuestion = (exams) => `Hola, teacher. ¿De cuál examen necesitas el código?\n${exams.map((e, i) => `${i + 1}.- ${examLabel(e)}`).join('\n')}`;

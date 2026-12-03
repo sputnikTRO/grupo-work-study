@@ -351,7 +351,7 @@ PARTS.push(P('LUIS', 'GÓMEZ RUIZ', 'DIAGNOSTIC', 'LUI-111-AAA'));
 PARTS.push(P('LUIS', 'GÓMEZ RUIZ', 'CERTIFICATION', 'LUI-222-BBB', { schedule: '08:05' }));
 // nombre completo (acentos, ñ, mayúsculas, puntos, espacios dobles, apellidos primero) → código
 enEvento();
-await handleMessage(msg('Necesito mi código, soy lopez  pena, ana. maria'), 'pnid');
+await handleMessage(msg('Necesito mi código del diagnóstico, soy lopez  pena, ana. maria'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('QWE-456-RTY') && SENT.at(-1).text.includes('assessmentq.com/code') && SENT.at(-1).text.includes('Diagnóstico'), SENT.at(-1).text);
 assert.ok(!PERSISTED.some((t) => t.includes('QWE-456-RTY')), 'el código no se guarda en la DB: ' + JSON.stringify(PERSISTED));
 assert.ok(!JSON.stringify(REQS).includes('QWE-456-RTY'), 'ni en la bitácora');
@@ -359,14 +359,14 @@ assert.strictEqual(REQS.at(-1).outcome, 'entregado'); const MY_PHONE = REQS.at(-
 ok('nombre completo en cualquier orden, sin acentos/ñ/puntos → código y queda ligado al número');
 // mismo número lo vuelve a pedir → sí
 enEvento();
-await handleMessage(msg('No me llegó mi código'), 'pnid');
+await handleMessage(msg('No me llegó mi código del diagnóstico'), 'pnid');
 await handleMessage(msg('Mi nombre es Ana María López Peña'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('QWE-456-RTY'), SENT.at(-1).text);
 ok('"Mi nombre es …" mientras lo esperamos → mismo número lo vuelve a recibir');
 // otro número → no se entrega; pide datos y escala
 PARTS[0].boundPhone = '+5215599990000';
 enEvento();
-await handleMessage(msg('necesito mi código: Ana María López Peña'), 'pnid');
+await handleMessage(msg('necesito mi código del diagnóstico: Ana María López Peña'), 'pnid');
 assert.ok(!SENT.some((m) => m.text.includes('QWE-456-RTY')) && SENT.at(-1).text.includes('Por seguridad'), SENT.at(-1).text);
 assert.strictEqual(REQS.at(-1).outcome, 'otro_numero'); assert.strictEqual(DB_CONV.metadata.evento.paso, 'datos_caso');
 await handleMessage(msg('ana@ejemplo.mx, CCT 15EPR0001X, Toluca'), 'pnid');
@@ -437,7 +437,7 @@ ON_CHAT = null;
 ok('[PEDIR_CODIGO] fuera de lugar → se reintenta y contesta la pregunta');
 
 // 20. Nombre con 4 nombres + 2 apellidos (6 palabras) mientras lo esperamos sí cuenta
-enEvento(); PARTS.push(P('MARÍA DE LOS ÁNGELES', 'ÁLVAREZ IBÁÑEZ', 'DIAGNOSTIC', 'MDA-123-XYZ')); DB_CONV.metadata = { evento: { activo: true, paso: 'codigo' } };
+enEvento(); PARTS.push(P('MARÍA DE LOS ÁNGELES', 'ÁLVAREZ IBÁÑEZ', 'DIAGNOSTIC', 'MDA-123-XYZ')); DB_CONV.metadata = { evento: { activo: true, paso: 'codigo', examPedido: 'DIAGNOSTIC' } };
 await handleMessage(msg('María de los Ángeles Álvarez Ibáñez'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('MDA-123-XYZ'), SENT.at(-1).text);
 ok('nombre largo (6 palabras, con "de los") → código');
@@ -558,6 +558,35 @@ enEvento(); PARTS.length = 0; PARTS.push(P('Docente', 'Ficticia Cert', 'CERTIFIC
 await handleMessage(msg('No me llegó mi código'), 'pnid');
 assert.ok(!SENT.at(-1).text.includes('ya cerró'), 'sin mencionar el Diagnóstico no lo menciona');
 ok('Diagnóstico ya sin códigos cargados: si lo piden, aclara que cerró y pide el nombre para Certificación');
+
+// Pide Certificación y solo está en la lista del Diagnóstico → NO recibe el código del Diagnóstico; escala
+enEvento(); PARTS.length = 0; REQS.length = 0;
+PARTS.push(P('SOLO', 'DIAG FICTICIA', 'DIAGNOSTIC', 'DIA-111-AAA')); PARTS.push(P('OTRA', 'CERT FICTICIA', 'CERTIFICATION', 'CER-222-BBB', { schedule: '09:10' })); // ids distintos
+await handleMessage(msg('No me llegó mi código de la certificación'), 'pnid');
+await handleMessage(msg('Solo Diag Ficticia'), 'pnid');
+assert.ok(!SENT.some((m) => m.text.includes('DIA-111-AAA')) && SENT.at(-1).text.includes('lista del examen de Certificación'), SENT.at(-1).text);
+assert.strictEqual(REQS.at(-1).outcome, 'no_en_examen'); assert.strictEqual(DB_CONV.metadata.evento.paso, 'datos_caso');
+await handleMessage(msg('solo@ejemplo.mx, CCT 15ETV0001X, Toluca'), 'pnid');
+assert.ok(CASES.at(-1).stage.includes('No aparezco en lista (Certificación)') && CASES.at(-1).description.includes('sí aparece en: Diagnóstico'), CASES.at(-1).stage);
+ok('pide Certificación y solo está en Diagnóstico → no le da el del Diagnóstico y escala "No aparezco en lista (Certificación)"');
+// Solo en Diagnóstico y no dice cuál → pregunta; "1" → Diagnóstico, "2" → escala
+enEvento();
+await handleMessage(msg('no me llegó mi código'), 'pnid');
+await handleMessage(msg('Solo Diag Ficticia'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('1.- Diagnóstico') && SENT.at(-1).text.includes('2.- Certificación') && !/DIA-111/.test(SENT.at(-1).text), SENT.at(-1).text);
+await handleMessage(msg('2'), 'pnid');
+assert.ok(!SENT.some((m) => m.text.includes('DIA-111-AAA')) && SENT.at(-1).text.includes('lista del examen de Certificación'), SENT.at(-1).text);
+enEvento();
+await handleMessage(msg('no me llegó mi código'), 'pnid');
+await handleMessage(msg('Solo Diag Ficticia'), 'pnid');
+await handleMessage(msg('1'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('DIA-111-AAA'), SENT.at(-1).text);
+ok('solo en Diagnóstico sin decir cuál → pregunta: Diagnóstico entrega, Certificación escala');
+// Pide Certificación y sí está → directo con su horario (aunque escriba "de la certificación")
+enEvento();
+await handleMessage(msg('Necesito mi código de la certificación, soy Otra Cert Ficticia'), 'pnid');
+assert.ok(SENT.at(-1).text.includes('CER-222-BBB') && SENT.at(-1).text.includes('jueves 3 de diciembre a las 09:10 h'), SENT.at(-1).text);
+ok('pide Certificación y solo está en esa lista → código con día y hora');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje
 const { env: ENV } = await import('../src/config/env.js');

@@ -531,7 +531,10 @@ Borra `event_participants` y `event_code_requests`; los casos escalados se conse
 Certificación se carga encima (`--exam CERTIFICATION`; columnas CODE/NAME/TIME/GROUP/Email, nombre con apellidos
 primero — da igual, la búsqueda no depende del orden). Quien está en las dos listas → Ox pregunta de cuál examen.
 El grupo puede venir por fila (columna GROUP) y la hora por docente (TIME → `event_participants.schedule`, "08:05"),
-que va en el mensaje del código ("Tu horario asignado"). La purga por examen de abajo queda para cuando el cliente lo pida.
+que va en el mensaje del código ("Tu horario asignado"). Si el docente nombra un examen ("mi código de la certificación",
+`codes.mentionedExam`, guardado en `evento.examPedido`) y no está en ESA lista, no recibe el del otro examen: escala
+"No aparezco en lista (Certificación)". Si solo está en Diagnóstico y no dijo cuál, Ox pregunta igual (1 Diagnóstico /
+2 Certificación → escala). "del/de la diagnóstico|certificación" se quita antes de leer el nombre. La purga por examen de abajo queda para cuando el cliente lo pida.
 
 **Cambio de lista (Diagnóstico → Certificación, dic-2026):** primero cargar la nueva con `load-event-list.mjs
 --confirm` y DESPUÉS `purge-event-list.mjs --exam DIAGNOSTIC --confirm --backup-dir …` (borra ese examen y las
