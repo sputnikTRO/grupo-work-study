@@ -399,7 +399,7 @@ await handleMessage(msg('Luis Gómez Ruiz'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('1.- Diagnóstico') && SENT.at(-1).text.includes('2.- Certificación') && !/LUI-/.test(SENT.at(-1).text), SENT.at(-1).text);
 await handleMessage(msg('certificación'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('LUI-222-BBB') && !SENT.at(-1).text.includes('LUI-111-AAA'));
-assert.ok(SENT.at(-1).text.includes('Tu horario asignado: *jueves 3 de diciembre a las 08:05 h*'), SENT.at(-1).text);
+assert.ok(SENT.at(-1).text.includes('🕐 Hora: 08:05 h') && SENT.at(-1).text.includes('Mozilla Firefox') && SENT.at(-1).text.includes('oxedlit.zoom.us/j/81817359957'), SENT.at(-1).text);
 ok('varios exámenes → pregunta cuál y da solo ese, con su horario si la lista lo trae');
 // homónimos en el mismo examen → no se entrega, escala
 PARTS.push(P('MARTA', 'RUIZ SOL', 'DIAGNOSTIC', 'HOM-111-AAA', { ambiguous: true }), P('MARTA', 'RUIZ SOL', 'DIAGNOSTIC', 'HOM-222-BBB', { ambiguous: true }));
@@ -585,7 +585,7 @@ ok('solo en Diagnóstico sin decir cuál → pregunta: Diagnóstico entrega, Cer
 // Pide Certificación y sí está → directo con su horario (aunque escriba "de la certificación")
 enEvento();
 await handleMessage(msg('Necesito mi código de la certificación, soy Otra Cert Ficticia'), 'pnid');
-assert.ok(SENT.at(-1).text.includes('CER-222-BBB') && SENT.at(-1).text.includes('jueves 3 de diciembre a las 09:10 h'), SENT.at(-1).text);
+assert.ok(SENT.at(-1).text.includes('CER-222-BBB') && SENT.at(-1).text.includes('La hora de las 09:10 h corresponde exclusivamente'), SENT.at(-1).text);
 ok('pide Certificación y solo está en esa lista → código con día y hora');
 
 // 11. Al APAGAR el flag: la conversación en modo evento sale limpia al flujo normal en su siguiente mensaje

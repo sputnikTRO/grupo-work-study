@@ -8,7 +8,7 @@
  * Nunca escribe el código en logs ni en la bitácora (event_code_requests).
  */
 import prisma from '../../../core/database/client.js';
-import { SEB_MANUAL, SEB_VIDEO_INSTALACION } from './prompt.js';
+import { SEB_MANUAL, SEB_VIDEO_INSTALACION, ZOOM_SPEAKING, ZOOM_SPEAKING_ID } from './prompt.js';
 
 export const MAX_FALLIDOS_HORA = 3;
 export const MAX_INTENTOS_NOMBRE = 2;
@@ -180,7 +180,35 @@ export const examLabel = (e) => EXAM_LABEL[String(e || '').toUpperCase()] || e |
 // Día del examen cuando la lista trae solo la hora (la de Certificación: "08:05").
 const EXAM_DAY = { CERTIFICATION: 'jueves 3 de diciembre' };
 
+/** Mensaje del código de Certificación: texto del cliente (2-dic); personalizado solo con el código y la hora del Speaking. */
+export function certMessage(row) {
+  const hora = row.schedule && /^\d{1,2}:\d{2}$/.test(row.schedule) ? `${row.schedule} h` : null;
+  return '¡Hola, teacher! 👋\n\n'
+    + 'Para completar tu proceso de certificación The Oxford TCC, es necesario que realices DOS PARTES DEL EXAMEN. Ambas son obligatorias para obtener tu certificado de dominio del idioma.\n\n'
+    + '1. EXAMEN EN PLATAFORMA\n\n'
+    + `Tu código de acceso es: ${row.code}\n\n`
+    + '📅 Fecha: jueves 3 de diciembre\n🕐 Horario disponible: de 12:01 a. m. a 7:00 p. m.\n\n'
+    + 'Para realizarlo, sigue estos pasos:\n\n'
+    + 'Instala Safe Exam Browser (SEB) siguiendo el manual o video de instalación:\n\n'
+    + `Manual (PDF): ${SEB_MANUAL}\n\nVideo: ${SEB_VIDEO_INSTALACION}\n\n`
+    + 'Abre el navegador Mozilla Firefox.\n\n'
+    + `Ingresa a: ${EVENT_LINK}\n\n`
+    + 'Introduce tu código de acceso y da clic en «Continuar».\n\n'
+    + 'Sigue las instrucciones que aparecen en pantalla para completar tu examen. Recuerda que en este proceso también es indispensable contar con el Navegador Seguro (SEB) que usaste durante tu diagnóstico.\n\n'
+    + '2. EVALUACIÓN ORAL | SPEAKING POR ZOOM\n\n'
+    + 'Además del examen en plataforma, deberás presentar tu evaluación oral (Speaking) mediante Zoom.\n\n'
+    + `📅 Fecha: jueves 3 de diciembre\n🕐 Hora: ${hora || 'la que viene en tu correo'}\n\n`
+    + `🔗 Enlace para conectarte:\n${ZOOM_SPEAKING}\n\nID de reunión: ${ZOOM_SPEAKING_ID}\n\n`
+    + '⚠️ ¡MUY IMPORTANTE!\n\n'
+    + 'El examen en plataforma estará disponible únicamente el 3 de diciembre, de 12:01 a. m. a 7:00 p. m.\n\n'
+    + `${hora ? `La hora de las ${hora}` : 'La hora de tu cita'} corresponde exclusivamente a tu evaluación oral (Speaking) por Zoom.\n\n`
+    + 'Recuerda que debes completar ambas partes del examen: las cuatro habilidades en plataforma y la evaluación oral por Zoom. Si por alguna razón se te pasó tu horario de evaluación oral por Zoom, ¡no te preocupes! Podrás ingresar nuevamente a la misma liga de Zoom para realizar tu evaluación en otro horario, siempre y cuando sea antes de las 2:00 p. m. del jueves 3 de diciembre. 💚\n\n'
+    + 'Es indispensable realizar las dos evaluaciones para concluir tu proceso de certificación y obtener tu nivel de inglés.\n\n'
+    + '¡Mucho éxito, teacher! 💚';
+}
+
 export function codeMessage(row) {
+  if (String(row.exam || '').toUpperCase() === 'CERTIFICATION') return certMessage(row);
   const exam = row.exam ? ` del examen ${examLabel(row.exam)}` : '';
   const dia = EXAM_DAY[String(row.exam || '').toUpperCase()];
   const horario = row.schedule ? `Tu horario asignado: *${/^\d{1,2}:\d{2}$/.test(row.schedule) && dia ? `${dia} a las ${row.schedule} h` : `${row.schedule} h`}*\n` : '';

@@ -47,8 +47,15 @@ Calendario
 
 1. Diagnóstico: fue del lunes 30 de noviembre a las 8 pm al martes 1 de diciembre a las 11:59 pm.
 
-2. Certificación: jueves 3 de diciembre. Cada docente tiene su propia hora. No hay una hora general: el asistente
-    le da su horario junto con su código cuando lo busca con su nombre completo. También viene en su correo.
+2. Certificación: jueves 3 de diciembre. Tiene DOS partes y las dos son obligatorias para obtener el certificado:
+    a) Examen en plataforma (cuatro habilidades): disponible de 12:01 a. m. a 7:00 p. m. del jueves 3. Se instala
+       Safe Exam Browser (el mismo navegador seguro del Diagnóstico), se abre Mozilla Firefox, se entra a
+       https://oxfordeducation.assessmentq.com/code con el código de acceso y se da clic en «Continuar».
+    b) Evaluación oral (Speaking) por Zoom: https://oxedlit.zoom.us/j/81817359957 (ID de reunión: 818 1735 9957),
+       el mismo enlace para todos. Cada docente tiene su propia hora: el asistente se la da junto con su código
+       cuando lo busca con su nombre completo. Esa hora es solo del Speaking, no del examen en plataforma.
+       Si se le pasó su hora, puede entrar a la misma liga de Zoom en otro horario, siempre antes de las 2:00 p. m.
+       del jueves 3 de diciembre.
 
 Si un docente está en las dos listas (Diagnóstico y Certificación), el asistente le pregunta de cuál
 examen necesita el código.
@@ -63,7 +70,7 @@ no se pide usuario, contraseña ni correo.
         Manual (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
         Video de instalación: https://youtu.be/f3gS_sAXkj4
 
-    2. Abre el link oficial https://oxfordeducation.assessmentq.com/code en Google Chrome.
+    2. Abre el link oficial https://oxfordeducation.assessmentq.com/code (en la Certificación, en Mozilla Firefox).
 
     3. Escribe tu código tal como viene en el correo, con formato ejemplo: ABC-123-XYZ.
 
@@ -252,7 +259,7 @@ El código se introduce en la plataforma de acceso. No se debe abrir SEB manualm
 13. ¿Qué hago si SEB no se abre automáticamente?
 Primero, verificar que esté correctamente instalado. También es importante comprobar que se esté ingresando desde el enlace de la plataforma y que la conexión a internet sea estable.
 14. ¿Puedo ingresar a la evaluación desde Google Chrome?
-Sí. Se utiliza el navegador para acceder a la plataforma e introducir el código. Una vez iniciado el proceso, SEB se abre automáticamente cuando la evaluación lo requiere.
+Para la Certificación se indica abrir Mozilla Firefox. En general: Se utiliza el navegador para acceder a la plataforma e introducir el código. Una vez iniciado el proceso, SEB se abre automáticamente cuando la evaluación lo requiere.
 15. ¿Puedo abrir otras pestañas o programas mientras utilizo SEB?
 No es recomendable. SEB restringe el acceso a otras aplicaciones y recursos durante la evaluación.
 16. ¿Puedo salir de SEB una vez iniciada la evaluación?
