@@ -161,9 +161,13 @@ export async function bindPhone(rowId, phone, now = new Date()) {
 const EXAM_LABEL = { DIAGNOSTIC: 'Diagnóstico', CERTIFICATION: 'Certificación' };
 export const examLabel = (e) => EXAM_LABEL[String(e || '').toUpperCase()] || e || '';
 
+// Día del examen cuando la lista trae solo la hora (la de Certificación: "08:05").
+const EXAM_DAY = { CERTIFICATION: 'jueves 3 de diciembre' };
+
 export function codeMessage(row) {
   const exam = row.exam ? ` del examen ${examLabel(row.exam)}` : '';
-  const horario = row.schedule ? `Tu horario asignado: *${row.schedule} h*\n` : '';
+  const dia = EXAM_DAY[String(row.exam || '').toUpperCase()];
+  const horario = row.schedule ? `Tu horario asignado: *${/^\d{1,2}:\d{2}$/.test(row.schedule) && dia ? `${dia} a las ${row.schedule} h` : `${row.schedule} h`}*\n` : '';
   return `Hola, teacher. Tu código${exam} es: *${row.code}*\n${horario}\n`
     + '1. Antes de entrar, instala Safe Exam Browser (SEB) siguiendo el manual o el video de instalación:\n'
     + `   Manual (PDF): ${SEB_MANUAL}\n   Video: ${SEB_VIDEO_INSTALACION}\n`

@@ -47,7 +47,7 @@ Calendario
 
 1. Diagnóstico: fue del lunes 30 de noviembre a las 8 pm al martes 1 de diciembre a las 11:59 pm.
 
-2. Certificación: cada docente tiene su propio horario. No hay una fecha u hora general: el asistente
+2. Certificación: jueves 3 de diciembre. Cada docente tiene su propia hora. No hay una hora general: el asistente
     le da su horario junto con su código cuando lo busca con su nombre completo. También viene en su correo.
 
 Si un docente está en las dos listas (Diagnóstico y Certificación), el asistente le pregunta de cuál
