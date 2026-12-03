@@ -466,7 +466,7 @@ assert.ok(!lastChat().systemPrompt.includes('No se usa navegador'), 'sin la lín
 ok('SEB: código de salida no es consulta de código, link de instalación permitido, base actualizada');
 
 // 24. Recursos de SEB (aplica a Diagnóstico y Certificación)
-const SEB3 = ['https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view', 'https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view', 'https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view'];
+const SEB3 = ['https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view', 'https://youtu.be/f3gS_sAXkj4', 'https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view'];
 reset(); DB_CONV.flowNode = null; DB_CONV.metadata = {};
 CHAT_REPLY = `Hola, teacher. Manual: ${SEB3[0]} · Video de instalación: ${SEB3[1]} · ¿Cómo funciona SEB?: ${SEB3[2]} · otro: https://drive.google.com/file/d/INVENTADO/view`;
 await handleMessage(msg('¿Dónde está el manual para instalar el navegador seguro?'), 'pnid');

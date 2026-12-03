@@ -61,7 +61,7 @@ no se pide usuario, contraseña ni correo.
 
     1. Antes de entrar, instala Safe Exam Browser (SEB) siguiendo el manual o el video de instalación:
         Manual (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
-        Video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
+        Video de instalación: https://youtu.be/f3gS_sAXkj4
 
     2. Abre el link oficial https://oxfordeducation.assessmentq.com/code en Google Chrome.
 
@@ -209,11 +209,11 @@ la carpeta de instalación https://drive.google.com/drive/folders/1XFklDEbg2wvtB
 
 Recursos de Safe Exam Browser
   • Manual de instalación (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
-  • Video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
+  • Video de instalación: https://youtu.be/f3gS_sAXkj4
   • Video "¿Cómo funciona SEB?": https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view
 
 ¿Dónde consulto el tutorial y el manual de instalación de Safe Exam Browser? Manual (PDF): https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view
-y video de instalación: https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view
+y video de instalación: https://youtu.be/f3gS_sAXkj4
 ¿Hay un video que explique cómo funciona Safe Exam Browser? Sí: https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view
 ¿Qué equipos son compatibles con SEB? No confirmes compatibilidad de tableta, Chromebook ni celular:
 remite al manual de instalación. Si no puede instalarlo en su equipo, escala como problema técnico.
