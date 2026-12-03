@@ -163,7 +163,8 @@ export const examLabel = (e) => EXAM_LABEL[String(e || '').toUpperCase()] || e |
 
 export function codeMessage(row) {
   const exam = row.exam ? ` del examen ${examLabel(row.exam)}` : '';
-  return `Hola, teacher. Tu código${exam} es: *${row.code}*\n\n`
+  const horario = row.schedule ? `Tu horario asignado: *${row.schedule} h*\n` : '';
+  return `Hola, teacher. Tu código${exam} es: *${row.code}*\n${horario}\n`
     + '1. Antes de entrar, instala Safe Exam Browser (SEB) siguiendo el manual o el video de instalación:\n'
     + `   Manual (PDF): ${SEB_MANUAL}\n   Video: ${SEB_VIDEO_INSTALACION}\n`
     + `2. Abre ${EVENT_LINK} en Google Chrome.\n`

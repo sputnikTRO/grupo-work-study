@@ -527,6 +527,12 @@ Ejemplo ficticio de 20 filas: `docs/ejemplo-lista-evento.csv`.
 **Purgar al terminar:** `node scripts/purge-event-list.mjs` (dry-run) y luego `--confirm --backup-dir <fuera del repo>`.
 Borra `event_participants` y `event_code_requests`; los casos escalados se conservan.
 
+**Certificación (2-dic-2026):** por decisión del cliente la lista del Diagnóstico (3,500) SE QUEDA y la de
+Certificación se carga encima (`--exam CERTIFICATION`; columnas CODE/NAME/TIME/GROUP/Email, nombre con apellidos
+primero — da igual, la búsqueda no depende del orden). Quien está en las dos listas → Ox pregunta de cuál examen.
+El grupo puede venir por fila (columna GROUP) y la hora por docente (TIME → `event_participants.schedule`, "08:05"),
+que va en el mensaje del código ("Tu horario asignado"). La purga por examen de abajo queda para cuando el cliente lo pida.
+
 **Cambio de lista (Diagnóstico → Certificación, dic-2026):** primero cargar la nueva con `load-event-list.mjs
 --confirm` y DESPUÉS `purge-event-list.mjs --exam DIAGNOSTIC --confirm --backup-dir …` (borra ese examen y las
 consultas anteriores a la lista nueva; sin otra lista cargada se niega). Así no hay hueco sin lista. Cuando ya no

@@ -574,6 +574,8 @@ model EventParticipant {
   boundAt    DateTime? @map("bound_at")
   cct       String?
   municipio String?
+  // Horario asignado en la lista ("08:05"); se le da al docente junto con su código.
+  schedule  String?
   loadedAt  DateTime @default(now()) @map("loaded_at")
 
   @@index([emailNorm])

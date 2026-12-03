@@ -348,7 +348,7 @@ assert.strictEqual(REQS.at(-1).outcome, 'pendiente_lista'); assert.ok(SENT.at(-1
 ok('sin lista cargada → guarda el nombre como pendiente de verificar (sin pedir correo)');
 PARTS.push(P('ANA MARÍA', 'LÓPEZ PEÑA', 'DIAGNOSTIC', 'QWE-456-RTY'));
 PARTS.push(P('LUIS', 'GÓMEZ RUIZ', 'DIAGNOSTIC', 'LUI-111-AAA'));
-PARTS.push(P('LUIS', 'GÓMEZ RUIZ', 'CERTIFICATION', 'LUI-222-BBB'));
+PARTS.push(P('LUIS', 'GÓMEZ RUIZ', 'CERTIFICATION', 'LUI-222-BBB', { schedule: '08:05' }));
 // nombre completo (acentos, ñ, mayúsculas, puntos, espacios dobles, apellidos primero) → código
 enEvento();
 await handleMessage(msg('Necesito mi código, soy lopez  pena, ana. maria'), 'pnid');
@@ -399,7 +399,8 @@ await handleMessage(msg('Luis Gómez Ruiz'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('1.- Diagnóstico') && SENT.at(-1).text.includes('2.- Certificación') && !/LUI-/.test(SENT.at(-1).text), SENT.at(-1).text);
 await handleMessage(msg('certificación'), 'pnid');
 assert.ok(SENT.at(-1).text.includes('LUI-222-BBB') && !SENT.at(-1).text.includes('LUI-111-AAA'));
-ok('varios exámenes → pregunta cuál y da solo ese');
+assert.ok(SENT.at(-1).text.includes('Tu horario asignado: *08:05 h*'), SENT.at(-1).text);
+ok('varios exámenes → pregunta cuál y da solo ese, con su horario si la lista lo trae');
 // homónimos en el mismo examen → no se entrega, escala
 PARTS.push(P('MARTA', 'RUIZ SOL', 'DIAGNOSTIC', 'HOM-111-AAA', { ambiguous: true }), P('MARTA', 'RUIZ SOL', 'DIAGNOSTIC', 'HOM-222-BBB', { ambiguous: true }));
 enEvento();
