@@ -9,7 +9,7 @@ const key = (h) => String(h || '').normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 // Encabezado normalizado → campo. Se mapea por nombre, no por posición.
 const ALIASES = {
-  fullName: ['nombre completo', 'nombre del docente', 'docente', 'participante', 'nombre completo del docente'],
+  fullName: ['nombre completo', 'nombre del docente', 'docente', 'participante', 'nombre completo del docente', 'name', 'full name'],
   nombre: ['nombre', 'nombres', 'nombre s', 'first name', 'first names', 'firstname'],
   paterno: ['apellido paterno', 'primer apellido', 'paterno'],
   materno: ['apellido materno', 'segundo apellido', 'materno'],
@@ -19,6 +19,8 @@ const ALIASES = {
   exam: ['examen', 'evaluacion', 'tipo de examen', 'fase', 'tipo', 'prueba'],
   cct: ['cct', 'clave cct', 'escuela', 'cct o escuela', 'centro de trabajo'],
   municipio: ['municipio'],
+  group: ['grupo', 'group'],
+  schedule: ['horario', 'hora', 'time', 'schedule', 'hora del examen'],
 };
 
 export function mapHeaders(headers) {
@@ -53,6 +55,16 @@ export function examGroupFromName(file) {
   return { exam, group: g ? g[1] : null };
 }
 
+/** Texto de una celda. Una hora sola de Excel (fecha 1899-12-30) → "HH:MM"; una fecha con hora → "AAAA-MM-DD HH:MM". */
+export function cellText(v) {
+  if (v instanceof Date) {
+    const hm = `${String(v.getUTCHours()).padStart(2, '0')}:${String(v.getUTCMinutes()).padStart(2, '0')}`;
+    return v.getUTCFullYear() < 1901 ? hm : `${v.toISOString().slice(0, 10)} ${hm}`;
+  }
+  if (v && typeof v === 'object') return String(v.text ?? v.result ?? (v.richText ? v.richText.map((t) => t.text).join('') : ''));
+  return String(v ?? '');
+}
+
 export async function readTable(file) {
   if (/\.csv$/i.test(file)) return parseCsv(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   const ExcelJS = (await import('exceljs')).default;
@@ -61,7 +73,7 @@ export async function readTable(file) {
   const ws = wb.worksheets.find((w) => key(w.name) === 'sign in codes') || wb.worksheets[0];
   const rows = [];
   ws.eachRow({ includeEmpty: false }, (r) => {
-    rows.push(r.values.slice(1).map((v) => (v && typeof v === 'object' ? (v.text ?? v.result ?? (v.richText ? v.richText.map((t) => t.text).join('') : '')) : v ?? '')).map(String));
+    rows.push(r.values.slice(1).map(cellText));
   });
   return rows;
 }
@@ -97,8 +109,9 @@ export function buildParticipants(table, opts = {}) {
     if (fullName && seenName.has(nk)) problems.nombreDuplicado.push(`${seenName.get(nk)} y ${line}`); else seenName.set(nk, line);
     if (code && seenCode.has(codeChars(code))) problems.codigoDuplicado.push(`${seenCode.get(codeChars(code))} y ${line}`); else seenCode.set(codeChars(code), line);
     if (fullName && code) {
-      out.push({ fullName, nameNorm: nameKey(fullName), email: email || null, emailNorm: email ? normEmail(email) : null, exam, group: opts.group || '', code,
-        cct: get('cct') || null, municipio: get('municipio') || null, _line: line });
+      const rowGroup = (/(\d+)/.exec(get('group')) || [])[1] || get('group');
+      out.push({ fullName, nameNorm: nameKey(fullName), email: email || null, emailNorm: email ? normEmail(email) : null, exam, group: rowGroup || opts.group || '', code,
+        cct: get('cct') || null, municipio: get('municipio') || null, schedule: get('schedule') || null, _line: line });
     }
   });
   // Mismo nombre completo en el mismo examen dentro del archivo → ambiguos (no se entregan por chat).

@@ -55,11 +55,15 @@ const fromName = examGroupFromName(file);
 const exam = (opt('--exam') || fromName.exam || '').toUpperCase();
 const group = String(opt('--group') || fromName.group || '');
 if (!['DIAGNOSTIC', 'CERTIFICATION'].includes(exam)) { console.error(`❌ No sé qué examen es ("${exam || '?'}"). Usa --exam DIAGNOSTIC o --exam CERTIFICATION.`); process.exit(2); }
-if (!group) { console.error('❌ No sé qué grupo es. Usa --group N.'); process.exit(2); }
-
 const t0 = Date.now();
 const r = buildParticipants(await readTable(file), { exam, group });
-console.log(`Archivo: ${file.split('/').pop()}\nExamen: ${exam} · Grupo: ${group}\nFilas: ${r.total} · válidas para cargar: ${r.participants.length}`);
+// Con columna de grupo, cada fila trae el suyo; si no, uno para todo el archivo (nombre o --group).
+const perRow = r.map.group !== undefined;
+if (!perRow && !group) { console.error('❌ No sé qué grupo es. Usa --group N.'); process.exit(2); }
+const groups = perRow ? [...new Set(r.participants.map((p) => p.group))] : [group];
+console.log(`Archivo: ${file.split('/').pop()}\nExamen: ${exam} · Grupo: ${perRow ? `por fila (${groups.sort((a, b) => a - b).join(', ')})` : group}\nFilas: ${r.total} · válidas para cargar: ${r.participants.length}`);
+const conHorario = r.participants.filter((p) => p.schedule).length;
+if (r.map.schedule !== undefined) console.log(`Con horario: ${conHorario} (ej. formato: ${r.participants.find((p) => p.schedule)?.schedule || '—'})`);
 console.log(`Columnas mapeadas: ${Object.entries(r.map).map(([f, i]) => `${f}←"${r.headers[i]}"`).join(', ')}`);
 if (r.missing.length) { console.error(`❌ Faltan columnas: ${r.missing.join(', ')}. Encabezados: ${r.headers.join(' | ')}`); process.exit(1); }
 const P = r.problems;
@@ -69,24 +73,25 @@ const multi = r.participants.filter((p) => p.nameNorm.split(' ').length >= 4).le
 console.log(`Nombres con 4+ palabras: ${multi}`);
 
 // Contra lo ya cargado
-const sameGroup = await prisma.eventParticipant.count({ where: { exam, group } });
-const others = await prisma.eventParticipant.findMany({ where: REPLACE ? { NOT: { exam, group } } : {}, select: { id: true, nameNorm: true, exam: true, code: true, group: true } });
+const sameWhere = { exam, group: { in: groups } };
+const sameGroup = await prisma.eventParticipant.count({ where: sameWhere });
+const others = await prisma.eventParticipant.findMany({ where: REPLACE ? { NOT: sameWhere } : {}, select: { id: true, nameNorm: true, exam: true, code: true, group: true } });
 const otherByName = new Map(); for (const o of others) if (o.exam === exam) { const k = o.nameNorm; otherByName.set(k, [...(otherByName.get(k) || []), o]); }
 const otherCodes = new Set(others.map((o) => o.code.replace(/[^A-Z0-9]/gi, '').toUpperCase()));
 const dupDb = r.participants.filter((p) => otherByName.has(p.nameNorm));
 const codeDb = r.participants.filter((p) => otherCodes.has(p.code.replace(/[^A-Z0-9]/gi, '').toUpperCase()));
-console.log(`Contra la DB:\n  ya cargados de ${exam} grupo ${group}: ${sameGroup}${sameGroup && !REPLACE ? ' ⚠️  (usa --replace para reemplazar este grupo)' : ''}\n  total en la DB: ${await prisma.eventParticipant.count()}\n  mismo nombre completo en ${exam} de otro grupo (→ ambiguos): ${dupDb.length}${dupDb.length ? ` (filas ${dupDb.slice(0, 15).map((p) => p._line).join(', ')})` : ''}\n  código que ya existe en la DB: ${codeDb.length}${codeDb.length ? ` (filas ${codeDb.slice(0, 15).map((p) => p._line).join(', ')})` : ''}`);
+console.log(`Contra la DB:\n  ya cargados de ${exam} grupo ${groups.join(', ')}: ${sameGroup}${sameGroup && !REPLACE ? ' ⚠️  (usa --replace para reemplazar este grupo)' : ''}\n  total en la DB: ${await prisma.eventParticipant.count()}\n  mismo nombre completo en ${exam} de otro grupo (→ ambiguos): ${dupDb.length}${dupDb.length ? ` (filas ${dupDb.slice(0, 15).map((p) => p._line).join(', ')})` : ''}\n  código que ya existe en la DB: ${codeDb.length}${codeDb.length ? ` (filas ${codeDb.slice(0, 15).map((p) => p._line).join(', ')})` : ''}`);
 const ambiguos = r.participants.filter((p) => p.ambiguous).length + dupDb.length;
 console.log(`Quedarán ambiguos (no se entregan por chat, se escalan): ${ambiguos}`);
 
 const hasProblems = P.sinCodigo.length + P.codigoFormato.length + P.sinNombre.length + P.nombreCorto.length + P.codigoDuplicado.length + codeDb.length > 0;
 if (!CONFIRM) { console.log('\nDRY-RUN: no se escribió nada. Agrega --confirm para cargar.'); process.exit(0); }
-if (sameGroup && !REPLACE) { console.error(`\n❌ Ya hay ${sameGroup} filas de ${exam} grupo ${group}. Usa --replace para reemplazarlas (no toca otros grupos).`); process.exit(1); }
+if (sameGroup && !REPLACE) { console.error(`\n❌ Ya hay ${sameGroup} filas de ${exam} grupo ${groups.join(', ')}. Usa --replace para reemplazarlas (no toca otros grupos).`); process.exit(1); }
 if (hasProblems && !args.includes('--allow-problems')) { console.error('\n❌ Hay filas con problemas. Corrige el archivo o agrega --allow-problems (las filas sin código o nombre nunca se cargan).'); process.exit(1); }
 
 const data = r.participants.map(({ _line, ...p }) => ({ ...p, ambiguous: p.ambiguous || otherByName.has(p.nameNorm) }));
 const n = await prisma.$transaction(async (tx) => {
-  if (REPLACE) { const d = await tx.eventParticipant.deleteMany({ where: { exam, group } }); console.log(`Borrados de ${exam} grupo ${group}: ${d.count}`); }
+  if (REPLACE) { const d = await tx.eventParticipant.deleteMany({ where: sameWhere }); console.log(`Borrados de ${exam} grupo ${groups.join(', ')}: ${d.count}`); }
   const ids = dupDb.flatMap((p) => otherByName.get(p.nameNorm).map((o) => o.id));
   if (ids.length) await tx.eventParticipant.updateMany({ where: { id: { in: ids } }, data: { ambiguous: true } });
   let c = 0;
