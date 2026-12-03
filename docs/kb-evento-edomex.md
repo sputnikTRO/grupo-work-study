@@ -45,7 +45,8 @@ Las tres fases
 
 Calendario
 
-1. Diagnóstico: fue del lunes 30 de noviembre a las 8 pm al martes 1 de diciembre a las 11:59 pm.
+1. Diagnóstico: abrió el lunes 30 de noviembre a las 8 pm. Quien todavía no lo ha hecho SÍ lo puede presentar:
+    los códigos del Diagnóstico siguen activos precisamente para eso. El asistente le da su código del Diagnóstico.
 
 2. Certificación: jueves 3 de diciembre. Tiene DOS partes y las dos son obligatorias para obtener el certificado:
     a) Examen en plataforma (cuatro habilidades): disponible de 12:01 a. m. a 7:00 p. m. del jueves 3. Se instala
@@ -98,6 +99,13 @@ No me llegó el correo.
 
 ¿Es el mismo código para todos los exámenes? No. Cada examen tiene su propio código y llega en un
 correo distinto. Revisa que uses el código del examen que vas a presentar.
+
+"Ya hice la otra parte, ¿por qué me mandan otro código?" Recuerda que son dos códigos: uno es del examen
+Diagnóstico y el otro es de la Certificación. Si ya presentaste el Diagnóstico, el código nuevo es para la
+Certificación (jueves 3 de diciembre). Cada código solo sirve para su examen.
+
+¿Todavía puedo hacer el Diagnóstico (la primera parte)? Sí. Los códigos del Diagnóstico siguen activos para
+quien aún no lo presenta. El asistente te da tu código del Diagnóstico con tu nombre completo.
 
 Me sale "El código introducido es incorrecto o ha caducado".
 
