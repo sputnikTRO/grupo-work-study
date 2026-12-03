@@ -18,7 +18,7 @@ export function loadEventKb() {
 export const EVENT_LINK = 'https://oxfordeducation.assessmentq.com/code';
 export const SEB_LINK = 'https://drive.google.com/drive/folders/1XFklDEbg2wvtBm-5j4pDEjzbifL_K0lZ';
 export const SEB_MANUAL = 'https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view';
-export const SEB_VIDEO_INSTALACION = 'https://drive.google.com/file/d/18yXbXzzwD0qS-F9sthXyD2Faetz-J2Ru/view';
+export const SEB_VIDEO_INSTALACION = 'https://youtu.be/f3gS_sAXkj4';
 export const SEB_VIDEO_FUNCIONA = 'https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view';
 export const SEB_LINKS = [SEB_LINK, SEB_MANUAL, SEB_VIDEO_INSTALACION, SEB_VIDEO_FUNCIONA];
 export const QUE_EXAMEN = 'Es la certificación internacional de inglés The Oxford TCC, alineada al MCER, de A1 a C2.';
