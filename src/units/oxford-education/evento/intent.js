@@ -1,8 +1,8 @@
 /**
  * Evento Edomex — detección de intención SIN LLM.
- * Fuerte: entra al modo evento desde cualquier punto. Débil (palabras que
- * también usa un prospecto comercial): solo en conversación nueva o en
- * filtro_previo / ya_inscrito_stub.
+ * Desde el 11-dic-2026 al modo evento SOLO se entra con la opción 3 de filtro_previo
+ * (isFiltroOption3). isStrongEventIntent / isWeakEventIntent ya no deciden la entrada;
+ * se conservan por si el cliente vuelve a pedir la entrada directa.
  */
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 

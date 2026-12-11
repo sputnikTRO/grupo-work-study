@@ -14,7 +14,7 @@ import * as store from '../store.js';
 import { sendTextMessage } from '../whatsapp.js';
 import { chat } from '../../../core/ai/claude.js';
 import { renameLegacyPersona } from '../../../core/ai/persona-name.js';
-import { isStrongEventIntent, isWeakEventIntent, isEventExit, isFiltroOption3 } from './intent.js';
+import { isEventExit, isFiltroOption3 } from './intent.js';
 import { buildEventPrompt, TAG_ESCALAR, TAG_NO_ES_EVENTO, TAG_PEDIR_CODIGO, stripTags, TEXTO_ESCALAMIENTO, TEXTO_BIENVENIDA, EVENT_LINK, SEB_LINKS } from './prompt.js';
 import { createCase, caseHolder } from '../ws/cases.js';
 import { isAdvisorWindowOpen } from '../../../services/advisor-command.service.js';
@@ -24,7 +24,6 @@ import prisma from '../../../core/database/client.js';
 
 export const EVENT_NODE = 'evento';
 export const FILTRO_OPCION_3 = '3.- Soy docente del Edomex y tengo dudas de mi examen Oxford TCC';
-const WEAK_OK_NODES = new Set([null, 'filtro_previo', 'ya_inscrito_stub', 'bienvenida']);
 
 export const isEventEnabled = () => Boolean(env.OXED_EVENT_ENABLED);
 
@@ -120,23 +119,17 @@ export async function handleEventTurn({ text, ctx, graph, currentFlowNode, menuK
   }
 
   if (menuKeyword) return null;
-  let enter = false;
-  let viaOpcion = false;
-  if (currentFlowNode === 'filtro_previo' && isFiltroOption3(text)) { enter = true; viaOpcion = true; }
-  else if (isStrongEventIntent(text)) enter = true;
-  else if (WEAK_OK_NODES.has(currentFlowNode ?? null) && isWeakEventIntent(text)) enter = true;
-  if (!enter) return null;
+  // Solo se entra con la opción 3 de filtro_previo (pedido del cliente, 11-dic): antes
+  // palabras como "certificación" o "código" metían al modo evento a prospectos
+  // individuales sin preguntarles. Todo lo demás sigue el flujo normal (bienvenida + filtro).
+  if (currentFlowNode !== 'filtro_previo' || !isFiltroOption3(text)) return null;
 
-  ctx.log.info({ from: currentFlowNode, viaOpcion }, 'Evento Edomex: entra a modo evento');
+  ctx.log.info({ from: currentFlowNode }, 'Evento Edomex: entra a modo evento (opción 3)');
   await h.persistFlowNode(ctx.conv, EVENT_NODE);
   await setMode(ctx, true);
-  if (viaOpcion) {
-    await store.addMessage(ctx.conv.id, 'user', text);
-    await say(ctx, TEXTO_BIENVENIDA);
-    return { handled: true, evento: true };
-  }
-  await storeEventImage(ctx, content);
-  return await eventTurn(ctx, text, h, content);
+  await store.addMessage(ctx.conv.id, 'user', text);
+  await say(ctx, TEXTO_BIENVENIDA);
+  return { handled: true, evento: true };
 }
 
 async function setEvento(ctx, patch) {
