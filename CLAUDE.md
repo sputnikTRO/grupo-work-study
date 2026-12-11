@@ -466,8 +466,10 @@ Todo va detrás de `OXED_EVENT_ENABLED`; **apagado, Ox se comporta exactamente c
   inyecta el código solo con el flag prendido. No toca prompts, FAQs ni guardarraíles de Ox, Ed o W&S.
 - **Base y prompt propios:** `docs/kb-evento-edomex.md` + `evento/prompt.js` (sin FAQ comercial ni
   base W&S; sin la fila de SEP/DGAIR/CENNI hasta que el cliente la valide).
-- **Entrada:** intención sin LLM (`evento/intent.js`) u opción 3. "Menú", "regresar" o
-  "volver al inicio" salen al menú principal.
+- **Entrada:** SOLO la opción 3 de `filtro_previo` (desde 11-dic-2026, pedido del cliente: la entrada
+  por intención metía a prospectos individuales que preguntaban por "certificación" o "código"). Toda
+  conversación nueva ve bienvenida + filtro. `isStrongEventIntent`/`isWeakEventIntent` quedan sin uso.
+  "Menú", "regresar" o "volver al inicio" salen al menú principal.
 - **Guard:** con el flag prendido, una conversación en modo evento nunca hace handoff comercial ni
   ruteo por zona (`actions.js` → `isEventConversation`).
 - **Consulta de código** (`evento/codes.js`, sin LLM), SIN correo (regla del cliente): deben coincidir

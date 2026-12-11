@@ -222,16 +222,32 @@ const FLOW = FLOW_ROWS;
 const reset = () => { HIST.length = 0; resetState(); flowRowsOverride = FLOW; CASES.length = 0; NOTIFS.length = 0; LLM.length = 0; WINDOW_OPEN = true; };
 const lastChat = () => LLM.filter((c) => c.kind === 'chat').at(-1);
 
-// 1. Intención fuerte en conversación nueva → modo evento directo, sin bienvenida comercial
-reset(); CHAT_REPLY = 'Hola, teacher. Los códigos se enviaron por correo con el título Welcome to Oxford TCC. ¿Me ayudas a revisar en spam?';
-await handleMessage(msg('Buenas tardes, los audios del examen no cargan'), 'pnid');
+// 1. Pregunta de examen en conversación nueva → NO entra directo: bienvenida + filtro con la opción 3 (pedido del cliente, 11-dic)
+reset(); CHAT_REPLY = 'respuesta comercial';
+await handleMessage(msg('Hola, quiero información de la certificación Oxford TCC, no me llegó el código'), 'pnid');
+assert.notStrictEqual(DB_CONV.flowNode, 'evento', 'no entra directo al modo evento');
+assert.ok(!DB_CONV.metadata?.evento?.activo);
+assert.ok(SENT.some((m) => m.text.includes('Gracias por escribir a Oxford Education')), 'bienvenida normal');
+assert.ok(SENT.some((m) => m.text.includes('3.- Soy docente del Edomex')), 'pregunta primero con la opción 3');
+ok('pregunta de examen/código en conversación nueva → primero bienvenida y filtro, no entra directo');
+
+// 1b. Opción 3 → modo evento con prompt aislado (sin FAQ comercial ni fila roja)
+SENT.length = 0;
+await handleMessage(msg('3'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'evento');
-assert.ok(!SENT.some((m) => m.text.includes('Gracias por escribir a Oxford Education')), 'sin bienvenida comercial');
+CHAT_REPLY = 'Hola, teacher. Los códigos se enviaron por correo con el título Welcome to Oxford TCC. ¿Me ayudas a revisar en spam?';
+await handleMessage(msg('Buenas tardes, los audios del examen no cargan'), 'pnid');
 assert.ok(lastChat().systemPrompt.includes('BASE DE CONOCIMIENTO') && lastChat().systemPrompt.includes('assessmentq.com/code'), 'prompt aislado del evento');
 assert.ok(!lastChat().systemPrompt.includes('FAQ Oxford') && !lastChat().systemPrompt.includes('INFORMACIÓN DE PRODUCTOS') && !/Alphable|English Life/.test(lastChat().systemPrompt), 'sin FAQ ni catálogo comercial');
 assert.ok(!lastChat().systemPrompt.includes('Tutorial College') && !lastChat().systemPrompt.includes('reconocido por la SEP'), 'sin la fila roja');
 assert.ok(DB_CONV.metadata?.evento?.activo);
-ok('intención fuerte → modo evento directo con prompt aislado (sin FAQ comercial ni fila roja)');
+ok('opción 3 → modo evento con prompt aislado (sin FAQ comercial ni fila roja)');
+
+// 1c. En filtro_previo, contestar con texto (no la opción 3) sigue el flujo normal
+reset(); await handleMessage(msg('Hola'), 'pnid');
+await handleMessage(msg('quiero certificarme de forma individual'), 'pnid');
+assert.notStrictEqual(DB_CONV.flowNode, 'evento');
+ok('en filtro_previo, texto que no es la opción 3 no entra al modo evento');
 
 // 2. filtro_previo muestra opción 3 y la opción 3 entra al evento
 reset();
@@ -321,14 +337,14 @@ await handleMessage(msg('volver al inicio'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'menu_principal');
 ok('"Menú" / "volver al inicio" sacan del modo evento');
 
-// 9. Comercial a media navegación con palabra débil NO entra; fuerte sí
+// 9. A media navegación comercial ni palabra débil ni fuerte entran al evento
 reset(); DB_CONV.flowNode = 'menu_principal'; CHAT_REPLY = 'respuesta comercial';
 await handleMessage(msg('me interesa la certificación para mi colegio'), 'pnid');
 assert.strictEqual(DB_CONV.flowNode, 'menu_principal');
 DB_CONV.flowNode = 'llm_freeform';
 await handleMessage(msg('no puedo entrar a la plataforma assessmentq'), 'pnid');
-assert.strictEqual(DB_CONV.flowNode, 'evento');
-ok('palabra débil a media navegación comercial no entra; intención fuerte sí');
+assert.notStrictEqual(DB_CONV.flowNode, 'evento');
+ok('a media navegación comercial no se entra al evento sin la opción 3');
 
 // 10. Guardarraíl: sin teléfonos ni nombres del equipo ni links ajenos
 const s = sanitizeEventReply('Escríbele a Karen Méndez al 55 0000 0001 o entra a https://otro.com/x', eventConfig().contacts);
@@ -467,10 +483,10 @@ ok('SEB: código de salida no es consulta de código, link de instalación permi
 
 // 24. Recursos de SEB (aplica a Diagnóstico y Certificación)
 const SEB3 = ['https://drive.google.com/file/d/18-LKEMMcmA9r5gZ2bbokpLZlMtTtKXEP/view', 'https://youtu.be/f3gS_sAXkj4', 'https://drive.google.com/file/d/1AxB511bK-a0XOVGDgdoKRSv_H0bLaQFg/view'];
-reset(); DB_CONV.flowNode = null; DB_CONV.metadata = {};
+reset(); DB_CONV.flowNode = 'evento'; DB_CONV.metadata = { evento: { activo: true } };
 CHAT_REPLY = `Hola, teacher. Manual: ${SEB3[0]} · Video de instalación: ${SEB3[1]} · ¿Cómo funciona SEB?: ${SEB3[2]} · otro: https://drive.google.com/file/d/INVENTADO/view`;
 await handleMessage(msg('¿Dónde está el manual para instalar el navegador seguro?'), 'pnid');
-assert.strictEqual(DB_CONV.flowNode, 'evento', '"instalar"/"navegador seguro" entran a modo evento');
+assert.strictEqual(DB_CONV.flowNode, 'evento');
 for (const u of SEB3) assert.ok(SENT.at(-1).text.includes(u), 'conserva ' + u);
 assert.ok(!SENT.at(-1).text.includes('INVENTADO'), 'reemplaza links de Drive no permitidos');
 const sp = lastChat().systemPrompt;
@@ -478,7 +494,7 @@ for (const u of SEB3) assert.ok(sp.includes(u), 'prompt con ' + u);
 const spSinRegla = sp.replace('Nunca digas que no se usa SEB ni que basta con Google Chrome.', '');
 assert.ok(/DOS exámenes/.test(sp) && !/no se usa (navegador seguro|safe exam|seb)/i.test(spSinRegla) && !/basta con (google )?chrome/i.test(spSinRegla), 'nunca "no se usa SEB"');
 assert.ok(!/Chromebook +No\./.test(sp) && !/Tableta +Sí/.test(sp), 'sin afirmar compatibilidad de tableta/Chromebook');
-ok('SEB: "navegador seguro"/"instalar" entran al evento, se conservan los 3 links, prompt sin "no se usa SEB"');
+ok('SEB en modo evento: se conservan los 3 links, prompt sin "no se usa SEB"');
 const { codeMessage } = await import('../src/units/oxford-education/evento/codes.js');
 const cm = codeMessage({ code: 'ZZZ-999-ZZZ', exam: 'DIAGNOSTIC' });
 assert.ok(cm.indexOf('Safe Exam Browser') < cm.indexOf('assessmentq.com/code') && cm.includes(SEB3[0]) && cm.includes(SEB3[1]), cm);
